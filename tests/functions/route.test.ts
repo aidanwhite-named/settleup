@@ -12,7 +12,7 @@ test('relays to kakao with KakaoAK header and returns RouteResult', async () => 
   vi.stubGlobal('fetch', fetchMock)
   const res = await onRequestGet(ctx('origin=126.9,37.5&destination=127.0,37.6&waypoints=126.95,37.55'))
   expect(res.status).toBe(200)
-  expect((await res.json()).distanceM).toBe(32000)
+  expect(((await res.json()) as any).distanceM).toBe(32000)
   const [url, init] = fetchMock.mock.calls[0] as any
   expect(String(url)).toContain('https://apis-navi.kakaomobility.com/v1/directions?')
   expect(String(url)).toContain('origin=126.9%2C37.5')
