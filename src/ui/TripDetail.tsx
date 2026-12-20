@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'preact/hooks'
+import type { Entry, Trip } from '../model/types'
+import { deleteEntry, deleteTrip, getTrip, listEntries, saveEntry, saveTrip } from '../store/db'
+import { exportTrip } from '../store/backup'
+import { EntryForm } from './EntryForm'
+import { MoveForm } from './MoveForm'
+import { EntryList } from './EntryList'
+import { SettlementView } from './SettlementView'
+import { TripSettings } from './TripSettings'
+import { MapView } from './MapView'
+import { ShareBar } from './ShareBar'
+
+type Tab = 'entries' | 'settle' | 'map' | 'settings'
+type Mode = { kind: 'list' } | { kind: 'expense'; entry?: Entry } | { kind: 'move'; entry?: Entry }
+
+export function downloadJson(name: string, data: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function TripDetail(props: { tripId: string; tab: Tab; go(hash: string): void }) {
+  const [trip, setTrip] = useState<Trip | null | undefined>(undefined)
+  const [entries, setEntries] = useState<Entry[]>([])
+  const [mode, setMode] = useState<Mode>({ kind: 'list' })
+  const reload = async () => {
+    setTrip((await getTrip(props.tripId)) ?? null)
+    setEntries(await listEntries(props.tripId))
+  }
+  useEffect(() => { reload() }, [props.tripId])
+
+  if (trip === undefined) return <main class="page"><p class="muted">불러오는 중…</p></main>
+  if (trip === null) return <main class="page"><p>여행을 찾을 수 없습니다. <a href="#/">목록으로</a></p></main>
+
+  const save = async (e: Entry) => { await saveEntry(e); setMode({ kind: 'list' }); reload() }
+  const backup = async () => {
+    const file = await exportTrip(trip.id)
+    downloadJson(`정산백업-${trip.name}-${new Date().toISOString().slice(0, 10)}.json`, file)
+    reload()
+  }
+  const tabLink = (t: Tab, label: string) => (
+    <a class={props.tab === t ? 'tab active' : 'tab'} href={`#/trip/${trip.id}/${t}`}>{label}</a>
+  )
+
+  let body
+  if (props.tab === 'settings') {
+    body = (
+      <TripSettings trip={trip} entries={entries}
+        onSave={async t => { await saveTrip(t); props.go(`#/trip/${trip.id}/entries`); reload() }}
+        onDeleteTrip={async () => { await deleteTrip(trip.id); props.go('#/') }}
+        onCancel={() => props.go(`#/trip/${trip.id}/entries`)} />
+    )
+  } else if (props.tab === 'settle') {
+    body = <SettlementView trip={trip} entries={entries} onBackup={backup} />
+  } else if (props.tab === 'map') {
+    body = <MapView trip={trip} entries={entries} />
+  } else if (mode.kind === 'expense') {
+    body = <EntryForm trip={trip} initial={mode.entry} onSave={save} onCancel={() => setMode({ kind: 'list' })} />
+  } else if (mode.kind === 'move') {
+    body = <MoveForm trip={trip} entries={entries} initial={mode.entry} onSave={save} onCancel={() => setMode({ kind: 'list' })} />
+  } else {
+    body = (
+      <>
+        <EntryList trip={trip} entries={entries}
+          onEdit={e => setMode({ kind: e.move ? 'move' : 'expense', entry: e })}
+          onDelete={async e => { await deleteEntry(e.id); reload() }} />
+        <div class="fab">
+          <button class="primary" onClick={() => setMode({ kind: 'expense' })}>+ 지출</button>
+          <button class="primary" onClick={() => setMode({ kind: 'move' })}>+ 이동</button>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <main class={props.tab === 'map' ? 'page wide' : 'page'}>
+      <header class="top">
+        <a href="#/" aria-label="여행 목록">←</a>
+        <h1>{trip.name}</h1>
+        <a href={`#/trip/${trip.id}/settings`} aria-label="여행 설정">⚙️</a>
+      </header>
+      <ShareBar trip={trip} onChange={reload} />
+      <nav class="tabs">{tabLink('entries', '지출')}{tabLink('settle', '정산')}{tabLink('map', '지도')}</nav>
+      {body}
+    </main>
+  )
+}
