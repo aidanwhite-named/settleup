@@ -10,6 +10,8 @@ import { SettlementView } from './SettlementView'
 import { TripSettings } from './TripSettings'
 import { MapView } from './MapView'
 import { ShareBar } from './ShareBar'
+import { SheetView } from './SheetView'
+import { useWide } from './useWide'
 
 type Tab = 'entries' | 'settle' | 'map' | 'settings'
 type Mode = { kind: 'list' } | { kind: 'expense'; entry?: Entry } | { kind: 'move'; entry?: Entry }
@@ -27,6 +29,7 @@ export function TripDetail(props: { tripId: string; tab: Tab; go(hash: string): 
   const [trip, setTrip] = useState<Trip | null | undefined>(undefined)
   const [entries, setEntries] = useState<Entry[]>([])
   const [mode, setMode] = useState<Mode>({ kind: 'list' })
+  const wide = useWide()
   const reload = async () => {
     setTrip((await getTrip(props.tripId)) ?? null)
     setEntries(await listEntries(props.tripId))
@@ -45,6 +48,41 @@ export function TripDetail(props: { tripId: string; tab: Tab; go(hash: string): 
   const tabLink = (t: Tab, label: string) => (
     <a class={props.tab === t ? 'tab active' : 'tab'} href={`#/trip/${trip.id}/${t}`}>{label}</a>
   )
+
+  if (wide && props.tab !== 'settings') {
+    const close = () => setMode({ kind: 'list' })
+    return (
+      <main class="page full">
+        <header class="top">
+          <a href="#/" aria-label="여행 목록">←</a>
+          <h1>{trip.name}</h1>
+          <a href={`#/trip/${trip.id}/settings`} aria-label="여행 설정">⚙️</a>
+        </header>
+        <ShareBar trip={trip} onChange={reload} />
+        <div class="desk">
+          <div class="desk-main">
+            <SheetView trip={trip} entries={entries}
+              onSave={async e => { await saveEntry(e); reload() }}
+              onDelete={async e => { await deleteEntry(e.id); reload() }}
+              onDetail={(e, kind) => setMode(kind === 'move' ? { kind: 'move', entry: e ?? undefined } : { kind: 'expense', entry: e ?? undefined })} />
+          </div>
+          <aside class="desk-side">
+            <SettlementView trip={trip} entries={entries} onBackup={backup} />
+            <MapView trip={trip} entries={entries} compact />
+          </aside>
+        </div>
+        {mode.kind !== 'list' && (
+          <div class="drawer-backdrop" onClick={ev => { if (ev.target === ev.currentTarget) close() }}>
+            <div class="drawer" role="dialog" aria-label="상세 입력">
+              {mode.kind === 'expense'
+                ? <EntryForm trip={trip} initial={mode.entry} onSave={save} onCancel={close} />
+                : <MoveForm trip={trip} entries={entries} initial={mode.entry} onSave={save} onCancel={close} />}
+            </div>
+          </div>
+        )}
+      </main>
+    )
+  }
 
   let body
   if (props.tab === 'settings') {

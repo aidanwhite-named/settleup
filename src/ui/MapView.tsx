@@ -64,7 +64,7 @@ function EntryCard(props: { trip: Trip; entry: Entry; photoUrl(id: string): Prom
   )
 }
 
-export function MapView(props: { trip: Trip; entries: Entry[]; photoUrl?(id: string): Promise<string> }) {
+export function MapView(props: { trip: Trip; entries: Entry[]; photoUrl?(id: string): Promise<string>; compact?: boolean }) {
   const { trip, entries } = props
   const photoUrl = props.photoUrl ?? dbPhotoUrl
   const [day, setDay] = useState<number | null>(null)
@@ -147,7 +147,7 @@ export function MapView(props: { trip: Trip; entries: Entry[]; photoUrl?(id: str
   let lastDay = 0
 
   return (
-    <div class="map-layout">
+    <div class={props.compact ? 'map-layout compact' : 'map-layout'}>
       <div class="map-col">
         <div class="chips day-filter">
           <button type="button" class={day === null ? 'chip on' : 'chip'} onClick={() => setDay(null)}>전체</button>
@@ -159,7 +159,7 @@ export function MapView(props: { trip: Trip; entries: Entry[]; photoUrl?(id: str
         </div>
         {mapError ? <div class="map-box map-error">{mapError}</div> : <div class="map-box" ref={mapEl} />}
       </div>
-      <ol class="timeline">
+      {!props.compact && <ol class="timeline">
         {model.timeline.map(t => {
           const e = byId.get(t.entryId)!
           const header = t.day !== lastDay ? <li class="day-head">{t.day}일차 · {t.at.slice(0, 10)}</li> : null
@@ -185,7 +185,7 @@ export function MapView(props: { trip: Trip; entries: Entry[]; photoUrl?(id: str
           )
         })}
         {model.timeline.length === 0 && <li class="muted">표시할 기록이 없어요</li>}
-      </ol>
+      </ol>}
     </div>
   )
 }
