@@ -156,13 +156,14 @@ export function TripDetail(props: { tripId: string; settings?: boolean; go(hash:
           unfinished={{ expense: hasDraft(draftKey(trip.id, 'expense')), move: hasDraft(draftKey(trip.id, 'move')) }}
           onDetail={(e, kind) => setDetail({ kind, entry: e ?? undefined })} />
         <PhotoAlbum entries={entries} photos={trip.photos} onAdd={uploadPhotos} onRemove={removePhoto} />
+        {/* 지도 아래에 두면 화면 밖으로 밀려 보이지 않는다 */}
+        {usesFolder()
+          ? <div class="notice"><span>이 컴퓨터의 settleup\data 폴더에 저장돼요</span><button type="button" onClick={backup}>백업 파일 저장</button></div>
+          : <BackupNotice trip={trip} onBackup={backup} />}
+        <SyncBar />
         </div>
         <MapView trip={trip} entries={entries} />
       </div>
-      {usesFolder()
-        ? <div class="notice"><span>이 컴퓨터의 settleup\data 폴더에 저장돼요</span><button type="button" onClick={backup}>백업 파일 저장</button></div>
-        : <BackupNotice trip={trip} onBackup={backup} />}
-      <SyncBar />
       {detail && (
         <div class="drawer-backdrop" onClick={ev => { if (ev.target === ev.currentTarget) close() }}>
           <div class="drawer" role="dialog" aria-label="상세 입력">

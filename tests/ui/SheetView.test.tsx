@@ -285,7 +285,7 @@ test('clicking a blank slot names it; leaving it empty or Escape keeps it blank'
   expect(onMembers.mock.calls[1][0].map((m: any) => m.id)).toEqual(['a', 'b', 'x'])
 })
 
-test('the minus button removes a blank slot or an unused person, but not someone who paid', () => {
+test('the ✕ button removes a blank slot or an unused person, but not someone who paid', () => {
   const onMembers = vi.fn()
   setup({ trip: slotTrip, entries: [entry({ id: 'e', amount: 10000, payerId: 'a', participantIds: ['a'] })], onMembers })
   fireEvent.click(cell('3번 빈칸 빼기'))
