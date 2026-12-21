@@ -24,12 +24,28 @@ test('a name found in one area is located, preferring the exact name', () => {
   expect(pickPlace([at('제주국제공항', 33.51, 126.49), at('제주공항렌트카 본사', 33.5, 126.49)], '제주공항')?.name).toBe('제주국제공항')
 })
 
-test('a shop with many branches is located only near a known place', () => {
-  const shops = [seoul, at('카페 경주점', 35.83, 129.21), jeju]
-  expect(pickPlace(shops, '카페')).toBeUndefined()
-  expect(pickPlace(shops, '카페', at('제주공항', 33.51, 126.49))).toBe(jeju)
-  expect(pickPlace(shops, '카페', at('대전', 36.35, 127.38))).toBeUndefined()
-  expect(pickPlace([at('장보기', 37.3, 127.63), at('장보기', 37.52, 127.16)], '장보기')).toBeUndefined()
+test('a kind of shop or a chain is never guessed, even near a known place', () => {
+  const games = [at('보드게임카페 레드버튼 서면점', 35.154, 129.062), at('보드게임카페 레드버튼 안산점', 37.318, 126.838), at('히어로보드게임카페 홍대1호점', 37.552, 126.922), at('보드게임카페 레드버튼 부평점', 37.492, 126.724)]
+  expect(pickPlace(games, '보드게임카페')).toBeUndefined()
+  expect(pickPlace(games, '보드게임카페', at('홍대입구역', 37.557, 126.924))).toBeUndefined()
+  expect(pickPlace([seoul, at('카페 경주점', 35.83, 129.21), jeju], '카페', at('제주공항', 33.51, 126.49))).toBeUndefined()
+})
+
+test('방탈출카페 is not located, whatever the known place is', () => {
+  const rooms = [
+    at('마스터키 건대점', 37.541, 127.064), at('마스터키 은행직영점', 36.327, 127.428), at('마스터키 홍대상수점', 37.548, 126.921),
+    at('마스터키 전주고사점', 35.82, 127.146), at('마스터키 화정점', 37.632, 126.831), at('마스터키 궁동직영점', 36.362, 127.35),
+    at('마스터키 동성로2호점', 35.868, 128.597), at('마스터키 노바홍대점', 37.551, 126.923), at('코드케이 강남점', 37.503, 127.026), at('마스터키 익산점', 35.961, 126.958),
+  ]
+  expect(pickPlace(rooms, '방탈출카페')).toBeUndefined()
+  for (const near of rooms) expect(pickPlace(rooms, '방탈출카페', near)).toBeUndefined()
+})
+
+test('of several places with exactly the typed name, only one near a known place is used', () => {
+  const same = [at('장보기', 37.3, 127.63), at('장보기', 35.1, 129.0)]
+  expect(pickPlace(same, '장보기')).toBeUndefined()
+  expect(pickPlace(same, '장보기', at('부산역', 35.115, 129.04))).toBe(same[1])
+  expect(pickPlace(same, '장보기', at('대전', 36.35, 127.38))).toBeUndefined()
 })
 
 test('a region name keeps the region even when other results are elsewhere', () => {

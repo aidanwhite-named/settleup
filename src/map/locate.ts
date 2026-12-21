@@ -12,7 +12,8 @@ const squash = (s: string) => s.replace(/\s/g, '').toLowerCase()
 
 /**
  * 적은 이름이 가리키는 곳이 분명할 때만 고른다. '점심'이나 '편의점'처럼 아무 가게나 나오는 말은 undefined.
- * 지점이 여러 곳인 가게는 이미 위치가 있는 곳(anchor) 근처에 있을 때만 고른다.
+ * 이름이 똑같은 곳이 여럿이면 이미 위치가 있는 곳(anchor) 근처에 있을 때만 고른다.
+ * 검색은 전국에서 몇 곳만 돌려주므로, 가까운 지점이라고 간 곳으로 넘겨짚지 않는다.
  */
 export function pickPlace(results: Place[], name: string, anchor?: Place): Place | undefined {
   const located = results.filter(hasCoords)
@@ -25,9 +26,8 @@ export function pickPlace(results: Place[], name: string, anchor?: Place): Place
   const together = located.filter(p => km(first, p) <= NEAR_KM).length >= located.length * 0.8
   if (together && located.some(p => squash(p.name).startsWith(typed))) return first
   if (!anchor || !hasCoords(anchor)) return undefined
-  const branch = (p: Place) => p.name.startsWith(name.trim() + ' ') && p.name.endsWith('점')
-  return located
-    .filter(p => (exact.includes(p) || branch(p)) && km(anchor, p) <= NEAR_KM)
+  return exact
+    .filter(p => km(anchor, p) <= NEAR_KM)
     .sort((a, b) => km(anchor, a) - km(anchor, b))[0]
 }
 
