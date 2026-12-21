@@ -5,6 +5,29 @@ export const SHARE_ID = /^[A-Za-z0-9-]{16,64}$/
 export const MAX_SHARE_BYTES = 20 * 1024 * 1024
 export const PHOTO_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
 
+export async function sha256(s: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** 공유 화면에서 받은 사진 */
+export const MAX_GUEST_BYTES = 3 * 1024 * 1024
+export const MAX_GUEST_PHOTOS = 100
+export interface GuestMeta { kind: 'receipt' | 'trip'; by: string; at: number }
+export interface GuestKV {
+  get(key: string): Promise<string | null>
+  getWithMetadata<M>(key: string, type: 'arrayBuffer'): Promise<{ value: ArrayBuffer | null; metadata: M | null }>
+  put(key: string, value: ArrayBuffer, options: { metadata: GuestMeta }): Promise<void>
+  delete(key: string): Promise<void>
+  list(options: { prefix: string }): Promise<{ keys: { name: string; metadata?: unknown }[] }>
+}
+export const guestPrefix = (shareId: string) => `guest:${shareId}:`
+/** 100장까지만 받으므로 한 번(1,000개)에 모두 나온다 */
+export async function listGuests(kv: Pick<GuestKV, 'list'>, shareId: string): Promise<(GuestMeta & { id: string })[]> {
+  const prefix = guestPrefix(shareId)
+  return (await kv.list({ prefix })).keys.map(k => ({ ...(k.metadata as GuestMeta), id: k.name.slice(prefix.length) }))
+}
+
 /** 같은 사이트에서 온 요청만 허용(다른 사이트가 길찾기 쿼터·KV를 쓰지 못하게). Origin, 없으면 Referer로 판단. */
 export function sameOrigin(req: Request): boolean {
   const host = new URL(req.url).host

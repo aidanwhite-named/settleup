@@ -1,10 +1,7 @@
 import { onRequestPut, onRequestDelete } from '../../functions/api/share/[id]'
 import { onRequestGet as getData } from '../../functions/api/share-data/[id]'
+import { fakeKV } from './kv'
 
-function fakeKV() {
-  const m = new Map<string, string>()
-  return { get: async (k: string) => m.get(k) ?? null, put: async (k: string, v: string) => { m.set(k, v) }, delete: async (k: string) => { m.delete(k) } }
-}
 const ID = 'abcdefghijklmnop1234'
 function ctx(method: string, token: string | null, body = '{"version":1,"trip":{"members":[]},"entries":[],"photos":{}}', env = { SHARES: fakeKV() }) {
   const headers: Record<string, string> = { 'content-type': 'application/json', origin: 'https://x.test' }

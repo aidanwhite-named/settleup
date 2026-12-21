@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { Entry, PhotoKind, TripPhoto } from '../model/types'
 import { entryTitle } from '../map/layout'
-import { photoFailText } from '../photo/add'
+import { PhotoError, photoFailText } from '../photo/add'
 import { savePhotoFile } from '../photo/save'
 import { dbPhotoUrl, safePhotoUrl } from './MapView'
 
@@ -11,14 +11,16 @@ const SECTIONS: { kind: PhotoKind; title: string; hint: string }[] = [
   { kind: 'trip', title: '여행 사진', hint: '그날 찍은 사진을 올려 두세요' },
 ]
 
-/** 영수증과 여행 사진 모음. onAdd가 없으면(공유 화면) 보기만 하고, 사진이 없는 묶음은 그리지 않는다. */
+/** 영수증과 여행 사진 모음. onAdd가 없으면 보기만 하고, 사진이 없는 묶음은 그리지 않는다. */
 export function PhotoAlbum(props: {
   entries: Entry[]
   photos?: TripPhoto[]
   photoUrl?(id: string): Promise<string>
   /** 넣지 못한 사진의 수를 돌려준다 */
   onAdd?(kind: PhotoKind, files: FileList): Promise<number>
-  onRemove?(id: string): void
+  onRemove?(id: string): void | Promise<void>
+  /** 지울 수 있는 사진. 없으면 여행에 올린 사진 모두 */
+  canRemove?(id: string): boolean
 }) {
   const own = props.photos ?? []
   const shots: Record<PhotoKind, Shot[]> = {
@@ -54,12 +56,19 @@ export function PhotoAlbum(props: {
     try {
       const failed = await props.onAdd(kind, input.files)
       if (failed) setMsg(photoFailText(failed))
-    } catch {
-      setMsg('사진을 저장하지 못했어요')
+    } catch (e) {
+      setMsg(e instanceof PhotoError ? e.message : '사진을 저장하지 못했어요')
     } finally {
       setBusy(null)
       input.value = '' // 같은 사진을 다시 골라도 알아차리게
     }
+  }
+
+  const remove = async (id: string) => {
+    setBig(null)
+    setMsg('')
+    try { await props.onRemove!(id) }
+    catch (e) { setMsg(e instanceof PhotoError ? e.message : '사진을 지우지 못했어요') }
   }
 
   const shown = SECTIONS.filter(s => props.onAdd || shots[s.kind].length > 0)
@@ -98,7 +107,7 @@ export function PhotoAlbum(props: {
             <button type="button" onClick={() => {
               savePhotoFile(urls[open.id], open.title || '여행 사진').catch(() => { setBig(null); setMsg('사진을 이 기기에 저장하지 못했어요') })
             }}>이 기기에 저장</button>
-            {open.own && props.onRemove && <button type="button" class="remove" onClick={() => { setBig(null); props.onRemove!(open.id) }}>이 사진 지우기</button>}
+            {open.own && props.onRemove && (props.canRemove?.(open.id) ?? true) && <button type="button" class="remove" onClick={() => remove(open.id)}>이 사진 지우기</button>}
             <button type="button" onClick={() => setBig(null)}>닫기</button>
           </div>
         </div>

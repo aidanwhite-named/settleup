@@ -29,7 +29,7 @@ export interface Member {
 export type TripMode = 'simple' | 'detail'
 
 export type PhotoKind = 'receipt' | 'trip'
-export interface TripPhoto { id: string; kind: PhotoKind }
+export interface TripPhoto { id: string; kind: PhotoKind; guest?: string } // guest: 이 공유 링크로 받은 사진
 
 export interface Trip {
   id: string
@@ -43,6 +43,7 @@ export interface Trip {
   mode?: TripMode // 직접 고르지 않았으면 기간으로 정한다
   blankSlots?: boolean // 이름 빈칸을 쓰는 여행(없으면 예전 여행이라 열 때 바꾼다)
   photos?: TripPhoto[] // 지출에 붙이지 않고 여행에 올린 영수증과 사진
+  removedGuests?: string[] // 공유 링크로 받았다가 지운 사진(다시 들어오지 않게)
   lastBackupAt?: string
   share?: { id: string; token: string }
 }

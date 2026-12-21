@@ -1,16 +1,12 @@
-import { forbidden, json, MAX_SHARE_BYTES, sameOrigin, SHARE_ID, validSnapshot } from '../../../shared/http'
+import { forbidden, guestPrefix, json, listGuests, MAX_SHARE_BYTES, sameOrigin, sha256, SHARE_ID, validSnapshot, type GuestKV } from '../../../shared/http'
 
 interface KV {
   get(key: string): Promise<string | null>
   put(key: string, value: string): Promise<void>
   delete(key: string): Promise<void>
+  list: GuestKV['list']
 }
 interface Ctx { request: Request; env: { SHARES: KV }; params: { id: string } }
-
-async function sha256(s: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
-}
 
 /** 토큰 확인: 없으면 401, 저장된 해시와 다르면 403, 처음이면 'new' */
 async function checkToken(ctx: Ctx): Promise<Response | 'ok' | 'new'> {
@@ -45,5 +41,6 @@ export async function onRequestDelete(ctx: Ctx): Promise<Response> {
   if (check instanceof Response) return check
   await ctx.env.SHARES.delete(`snap:${ctx.params.id}`)
   await ctx.env.SHARES.delete(`tok:${ctx.params.id}`)
+  for (const g of await listGuests(ctx.env.SHARES, ctx.params.id)) await ctx.env.SHARES.delete(guestPrefix(ctx.params.id) + g.id)
   return new Response(null, { status: 204 })
 }

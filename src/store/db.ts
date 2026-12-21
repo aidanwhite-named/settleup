@@ -53,8 +53,7 @@ export async function deleteEntry(id: string): Promise<void> {
   changed()
 }
 
-export async function savePhoto(blob: Blob): Promise<string> {
-  const id = newId()
+export async function savePhoto(blob: Blob, id = newId()): Promise<string> {
   await (await backend()).putPhoto({ id, type: blob.type || 'image/jpeg', buf: await blobToArrayBuffer(blob) })
   return id
 }

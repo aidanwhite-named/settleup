@@ -17,6 +17,7 @@ import { PhotoAlbum } from './PhotoAlbum'
 import { addPhotos } from '../photo/add'
 import { BackupNotice } from './BackupNotice'
 import { SyncBar } from './SyncBar'
+import { deleteGuestPhoto, isGuestPhoto, pullGuestPhotos } from '../share/guest'
 import { SYNCED } from '../sync/auto'
 import { rememberTrip } from './Home'
 import { clearDraft, draftKey, hasDraft } from './draft'
@@ -64,6 +65,19 @@ export function TripDetail(props: { tripId: string; settings?: boolean; go(hash:
     return () => removeEventListener(SYNCED, reload)
   }, [props.tripId])
 
+  // 공유 링크로 받은 사진을 여행을 열 때와 다시 볼 때 가져온다. 오프라인이면 다음에 가져온다
+  const shareId = trip?.share?.id
+  useEffect(() => {
+    if (!shareId) return
+    let alive = true
+    const pull = () => {
+      if (document.visibilityState === 'visible') pullGuestPhotos(props.tripId).then(got => { if (got && alive) reload() }).catch(() => {})
+    }
+    pull()
+    document.addEventListener('visibilitychange', pull)
+    return () => { alive = false; document.removeEventListener('visibilitychange', pull) }
+  }, [props.tripId, shareId])
+
   if (trip === undefined) return <main class="page"><p class="muted">불러오는 중…</p></main>
   if (trip === null) return <main class="page"><p>여행을 찾을 수 없습니다. <a href="#/trips">목록으로</a></p></main>
 
@@ -104,7 +118,13 @@ export function TripDetail(props: { tripId: string; settings?: boolean; go(hash:
     return failed
   }
   const removePhoto = async (id: string) => {
-    await update({ photos: (latest.current?.photos ?? []).filter(p => p.id !== id) })
+    const now = latest.current ?? trip
+    const guest = now.photos?.some(p => p.id === id && isGuestPhoto(p, now))
+    if (guest) await deleteGuestPhoto(now.share!.id, id, now.share!.token)
+    await update({
+      photos: (latest.current?.photos ?? []).filter(p => p.id !== id),
+      ...(guest ? { removedGuests: [...(latest.current?.removedGuests ?? []), id] } : {}),
+    })
     await deletePhoto(id)
   }
   const editingEntry = detail?.entry
