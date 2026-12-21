@@ -6,9 +6,9 @@ import { savePhotoFile } from '../photo/save'
 import { dbPhotoUrl, safePhotoUrl } from './MapView'
 
 interface Shot { id: string; title: string; own: boolean }
-const SECTIONS: { kind: PhotoKind; title: string; hint: string }[] = [
-  { kind: 'receipt', title: '영수증', hint: '영수증과 입장권을 모아 두세요' },
-  { kind: 'trip', title: '여행 사진', hint: '그날 찍은 사진을 올려 두세요' },
+const SECTIONS: { kind: PhotoKind; title: string }[] = [
+  { kind: 'receipt', title: '영수증' },
+  { kind: 'trip', title: '여행 사진' },
 ]
 
 /** 영수증과 여행 사진 모음. onAdd가 없으면 보기만 하고, 사진이 없는 묶음은 그리지 않는다. */
@@ -88,8 +88,7 @@ export function PhotoAlbum(props: {
               </label>
             )}
           </div>
-          {shots[s.kind].length === 0 && <small class="muted">{s.hint}</small>}
-          <div class={`receipt-list ${s.kind}`}>
+          <div class={s.kind === 'trip' ? 'receipt-list trip' : 'receipt-list'}>
             {shots[s.kind].map((p, i) => urls[p.id] && (
               <button type="button" key={p.id} class="receipt" aria-label={`${p.title || `${i + 1}번째`} ${s.title} 크게 보기`} onClick={() => setBig(p.id)}>
                 <img src={urls[p.id]} alt="" />
