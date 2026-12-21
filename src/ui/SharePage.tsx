@@ -50,8 +50,8 @@ export function SharePage(props: { id: string }) {
         <div class="desk-main">
           <SheetView trip={trip} entries={snap.entries} readOnly />
         </div>
-        <div class="desk-side">
-          <MapView trip={trip} entries={snap.entries} photoUrl={photoUrl} />
+        <MapView trip={trip} entries={snap.entries} photoUrl={photoUrl} />
+        <div class="desk-photos">
           <PhotoAlbum entries={snap.entries} photos={photos} photoUrl={photoUrl} onAdd={upload} onRemove={remove} canRemove={id => guests.some(g => g.id === id && g.mine)} />
         </div>
       </div>
