@@ -69,7 +69,8 @@ export function MapView(props: { trip: Trip; entries: Entry[]; photoUrl?(id: str
   const photoUrl = props.photoUrl ?? dbPhotoUrl
   const [day, setDay] = useState<number | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [mapError, setMapError] = useState('')
+  const [mapError, setMapError] = useState("")
+  const [mapReady, setMapReady] = useState(false)
   const mapEl = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
   const drawn = useRef<any[]>([])
@@ -89,7 +90,8 @@ export function MapView(props: { trip: Trip; entries: Entry[]; photoUrl?(id: str
       .then(kakao => {
         if (!alive || !mapEl.current) return
         mapRef.current = new kakao.maps.Map(mapEl.current, { center: new kakao.maps.LatLng(36.5, 127.8), level: 12 })
-        draw()
+        // 지도 준비 후 최신 기록으로 다시 그리도록 상태로 알린다(여기서 draw()를 부르면 처음 렌더 때의 빈 목록으로 그림)
+        setMapReady(true)
       })
       .catch(() => alive && setMapError('지도를 불러올 수 없어요(오프라인이거나 지도 키가 없어요). 기록 목록은 그대로 볼 수 있습니다.'))
     return () => { alive = false }
@@ -129,7 +131,7 @@ export function MapView(props: { trip: Trip; entries: Entry[]; photoUrl?(id: str
     if (any) map.setBounds(bounds, 40, 40, 40, 40)
   }
 
-  useEffect(() => { draw() }, [model, selected])
+  useEffect(() => { draw() }, [model, selected, mapReady])
 
   const pick = (entryId: string) => {
     setSelected(selected === entryId ? null : entryId)
