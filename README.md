@@ -14,7 +14,7 @@
 ### 카카오 디벨로퍼스 (https://developers.kakao.com)
 1. 내 애플리케이션 → 애플리케이션 추가
 2. [앱] → [플랫폼 키] → JavaScript 키의 JavaScript SDK 도메인에 `http://localhost:5173`, `http://localhost:8788` 추가
-   (배포 후 `https://<프로젝트>.pages.dev`도 추가)
+   (배포 주소 `https://settleup-313.pages.dev`도 추가)
 3. [카카오맵] → [사용 설정] → 상태를 ON
 4. [앱] → [플랫폼 키]에서 **JavaScript 키**와 **REST API 키**를 확인
 5. 자동차 길찾기는 같은 REST API 키로 별도 신청 없이 사용(개인·비상업, 하루 10,000건 무료 — https://developers.kakaomobility.com/price/)

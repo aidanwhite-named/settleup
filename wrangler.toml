@@ -4,4 +4,4 @@ pages_build_output_dir = "dist"
 
 [[kv_namespaces]]
 binding = "SHARES"
-id = "REPLACE_WITH_KV_ID"
+id = "02dab62be2994da69199b668424af153"
