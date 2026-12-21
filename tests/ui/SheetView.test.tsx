@@ -353,7 +353,7 @@ test('simple mode groups moves under their own heading, below the other expenses
   ]
   setup({ trip: { ...trip, mode: 'simple' }, entries: list })
   const lines = [...document.querySelectorAll('tbody tr')].map(r => r.querySelector('.c-place')!.textContent)
-  expect(lines).toEqual(['식사흑돼지집', '', '🚗 이동비', '대전 → 청주 → 증평 → 대전 2대', '이동주차'])
+  expect(lines).toEqual(['식사흑돼지집', '', '🚗 이동비', '청주외 1곳2대', '이동주차'])
   expect(document.querySelector('.move-head td.num')!.textContent).toBe('합계 24,000')
   expect(cell('2행 금액').textContent).toBe('20,000')
 })

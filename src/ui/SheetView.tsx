@@ -44,13 +44,15 @@ function rawValue(e: Entry, col: SheetCol): string {
 const same = (a: Entry, b: Entry) => JSON.stringify(a) === JSON.stringify(b)
 
 /** 들르는 순서와 대수를 일반 항목과 다르게 보여 준다 */
+/** 표에서는 첫 목적지와 나머지 수만 한 줄로 보인다. 전체 경로는 지도 아래에 나온다. */
 function RouteTitle({ move }: { move: MoveInfo }) {
-  const spots = [move.from, ...move.waypoints, move.to, ...(move.roundTrip ? [move.from] : [])].map(p => p.name || '?')
+  const stops = [...move.waypoints, move.to].map(p => p.name || '?')
   const cars = move.drivers?.length ?? 1
   return (
     <span class="route-title">
-      {spots.map((name, i) => <Fragment key={i}>{i > 0 && <i> → </i>}<span class="spot">{name}</span></Fragment>)}
-      {cars > 1 && <> <span class="kind">{cars}대</span></>}
+      <span class="spot">{stops[0]}</span>
+      {stops.length > 1 && <span class="more">외 {stops.length - 1}곳</span>}
+      {cars > 1 && <span class="kind">{cars}대</span>}
     </span>
   )
 }

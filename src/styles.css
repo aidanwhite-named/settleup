@@ -233,11 +233,11 @@ table.sheet-table tr.move td { background: #fdf4ef; border-bottom-color: #f5dfd4
 table.sheet-table tr.move .cell:hover { background: #fae9e0; }
 table.sheet-table:not(.simple) tr:not(.move) + tr.move td { border-top: 2px solid #f0c3af; }
 table.sheet-table:not(.simple) tr.move:has(+ tr:not(.move)) td { border-bottom: 2px solid #f0c3af; }
-.route-title { display: block; padding-left: .6rem; border-left: 3px solid #f4ae94; font-size: .88em; line-height: 1.6; color: #7a4a38; }
-.route-title .spot { font-weight: 600; }
-.route-title i { font-style: normal; color: #cf8468; }
+.route-title { display: flex; align-items: center; gap: .35rem; min-width: 0; padding-left: .5rem; border-left: 3px solid #f4ae94; color: #7a4a38; white-space: nowrap; }
+.route-title .spot { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.route-title .more { flex: none; font-size: .82em; color: #a5654c; }
 .kind { display: inline-block; margin-right: .35rem; padding: .05rem .4rem; border-radius: 6px 6px 6px 0; background: #e6eafa; color: var(--fill-text); font-size: .76rem; font-weight: 500; line-height: 1.5; white-space: nowrap; }
-.route-title .kind { margin: 0; background: #f8dccf; color: #8f4a30; }
+.route-title .kind { flex: none; margin: 0; background: #f8dccf; color: #8f4a30; }
 .tools-gap { width: 1px; height: 1.4rem; margin: 0 .25rem; background: #c9cfdf; }
 table.sheet-table tr.personal td { color: var(--muted); }
 table.sheet-table .c-place .cell { white-space: normal; overflow-wrap: anywhere; }
@@ -335,6 +335,8 @@ table.sheet-table thead th.num:not(.member) { padding-right: .8rem; }
 .desk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; margin-bottom: 1rem; }
 .desk-main { min-width: 0; display: flex; flex-direction: column; gap: 1rem; }
 .map-col { min-width: 0; }
+.map-routes { list-style: none; margin: .6rem 0 0; padding: 0 .35rem; display: grid; gap: .3rem; font-size: .84rem; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+.map-routes .dot { margin-right: .4rem; }
 .map-card { margin: .5rem 0 0; padding: 1rem; }
 @media (min-width: 1024px) {
   .page.full:has(.with-map) { max-width: 1500px; }
@@ -373,6 +375,8 @@ table.sheet-table thead th.num:not(.member) { padding-right: .8rem; }
 
 @media (max-width: 600px) {
   .page.full { padding: .5rem .6rem 2rem; }
+  .route-title { flex-wrap: wrap; gap: 0 .35rem; padding-left: .4rem; line-height: 1.35; }
+  .route-title .spot { flex: 0 0 100%; font-size: .92em; }
   .page.full .top { flex-wrap: wrap; gap: .25rem .4rem; padding: .25rem .25rem .9rem; }
   .page.full .top:has(.home) .title { order: 5; flex-basis: 100%; }
   .page.full .home { margin-right: auto; }

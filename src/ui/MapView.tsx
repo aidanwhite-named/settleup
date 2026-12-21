@@ -184,6 +184,13 @@ function LocatedMap(props: MapProps) {
         </div>
       )}
       {mapError ? <div class="map-box map-error">{mapError}</div> : <div class="map-box" ref={mapEl} />}
+      {visible.some(e => e.move) && (
+        <ul class="map-routes" aria-label="이동 경로">
+          {visible.filter(e => e.move).map(e => (
+            <li key={e.id}><span class="dot" style={{ background: dayColor(dayNumber(trip, e.at)) }} />{entryTitle(e)}</li>
+          ))}
+        </ul>
+      )}
       {card && <div class="card map-card"><EntryCard key={card.id} trip={trip} entry={card} photoUrl={photoUrl} /></div>}
     </div>
   )

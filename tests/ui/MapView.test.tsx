@@ -50,3 +50,9 @@ test('no map when nothing has a location', () => {
   const { container } = render(<MapView trip={trip} entries={[entry({})]} />)
   expect(container.innerHTML).toBe('')
 })
+
+test('the full route is written under the map', () => {
+  const move = { from: { name: '대전', lat: 36.3, lng: 127.4 }, to: { name: '증평', lat: 36.7, lng: 127.5 }, waypoints: [{ name: '청주' }], include: { toll: true, fuel: true }, roundTrip: true }
+  const { container } = render(<MapView trip={trip} entries={[entry({ id: 'm', move })]} />)
+  expect([...container.querySelectorAll('.map-routes li')].map(l => l.textContent)).toEqual(['대전 → 청주 → 증평 → 대전'])
+})
