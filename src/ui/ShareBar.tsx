@@ -21,7 +21,7 @@ export function ShareBar(props: { trip: Trip; onChange(): void }) {
   }
   const copy = async (url: string) => {
     try {
-      if (navigator.share) await navigator.share({ title: `${trip.name} 정산`, url })
+      if (navigator.share) await navigator.share({ title: trip.name, url })
       else { await navigator.clipboard.writeText(url); setMsg('링크를 복사했어요') }
     } catch { /* 사용자가 취소 */ }
   }

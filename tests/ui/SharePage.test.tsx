@@ -15,6 +15,8 @@ import { SharePage } from '../../src/ui/SharePage'
 test('share page shows settlement, map and the expense sheet together', async () => {
   render(<SharePage id="abc" />)
   expect(await screen.findByRole('row', { name: /비용/ })).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(trip.name)
+  expect(screen.queryByText(/기준/)).toBeNull()
   expect(screen.getByRole('cell', { name: /흑돼지집/ })).toBeTruthy()
   expect(await screen.findByText(/지도를 불러올 수 없어요/)).toBeTruthy()
   fireEvent.click(await screen.findByRole('button', { name: '흑돼지집 영수증 크게 보기' }))

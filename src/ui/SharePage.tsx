@@ -25,7 +25,7 @@ export function SharePage(props: { id: string }) {
 
   return (
     <main class="page full">
-      <header class="top"><Emblem /><div class="title"><h1>{trip.name} 정산</h1><small>{period} · {snap.publishedAt.slice(0, 10)} 기준</small></div></header>
+      <header class="top"><Emblem /><div class="title"><h1>{trip.name}</h1><small>{period}</small></div></header>
       <div class={hasMapData(snap.entries) ? 'desk with-map' : 'desk'}>
         <div class="desk-main">
           <SheetView trip={trip} entries={snap.entries} readOnly />
