@@ -295,7 +295,7 @@ export function SheetView(props: {
         const results = await search(e.place.name)
         const now = rows.current.find(x => x.id === e.id)
         if (!alive.current || !now || !needsLocation(now) || locateKey(now) !== key) continue
-        const found = pickPlace(results, anchorFor(rows.current, e.id))
+        const found = pickPlace(results, e.place.name, anchorFor(rows.current, e.id))
         if (found) saveRef.current({ ...now, place: { ...found, name: now.place.name } })
       }
     } catch {

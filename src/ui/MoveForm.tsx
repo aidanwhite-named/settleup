@@ -109,7 +109,7 @@ export function MoveForm(props: {
   const locate = async (p: Place): Promise<Place> => {
     if (hasCoords(p)) return p
     if (!p.name.trim()) throw new RouteError(-1, '출발지와 목적지를 적어 주세요')
-    const found = pickPlace(await search(p.name.trim()), anchorFor(props.entries, initial?.id ?? ''))
+    const found = pickPlace(await search(p.name.trim()), p.name, anchorFor(props.entries, initial?.id ?? ''))
     if (!found) throw new RouteError(-1, `'${p.name}' 위치를 찾지 못했어요. 🔍로 직접 골라 주세요`)
     return { ...found, name: p.name }
   }

@@ -178,6 +178,9 @@ details.card[open] summary { margin-bottom: .75rem; }
 
 /* 지도 */
 .map-box { height: 55vh; min-height: 320px; border-radius: var(--cut) 20px 20px 20px; background: #e1e5ef; overflow: hidden; isolation: isolate; }
+.map-hold { position: relative; }
+.map-lock { position: absolute; inset: 0; z-index: 1; width: 100%; display: flex; align-items: flex-start; justify-content: center; padding: .9rem 0 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.map-lock span { padding: .35rem .8rem; border-radius: 999px; background: #fffffff0; color: var(--muted); font-size: .8rem; box-shadow: 0 1px 4px #0003; }
 .map-error { display: flex; align-items: center; justify-content: center; text-align: center; padding: 1.5rem; color: var(--muted); }
 .day-filter { margin-bottom: .5rem; }
 .dot { width: .65rem; height: .65rem; border-radius: 100% 0 0 0; display: inline-block; }

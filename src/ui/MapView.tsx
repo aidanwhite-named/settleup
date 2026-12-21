@@ -86,6 +86,9 @@ function LocatedMap(props: MapProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const [mapError, setMapError] = useState("")
   const [mapReady, setMapReady] = useState(false)
+  // 화면을 넘기다 지도가 움직이지 않게, 한 번 누른 뒤에만 지도를 움직이고 바깥을 누르면 다시 멈춘다
+  const [active, setActive] = useState(false)
+  const boxEl = useRef<HTMLDivElement>(null)
   const mapEl = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
   const drawn = useRef<any[]>([])
@@ -109,6 +112,13 @@ function LocatedMap(props: MapProps) {
       .catch(() => alive && setMapError('지도를 불러올 수 없어요(오프라인이거나 지도 키가 없어요).'))
     return () => { alive = false }
   }, [])
+
+  useEffect(() => {
+    if (!active) return
+    const stop = (e: Event) => { if (!boxEl.current?.contains(e.target as Node)) setActive(false) }
+    document.addEventListener('pointerdown', stop)
+    return () => document.removeEventListener('pointerdown', stop)
+  }, [active])
 
   const draw = () => {
     const map = mapRef.current
@@ -183,7 +193,12 @@ function LocatedMap(props: MapProps) {
           ))}
         </div>
       )}
-      {mapError ? <div class="map-box map-error">{mapError}</div> : <div class="map-box" ref={mapEl} />}
+      {mapError ? <div class="map-box map-error">{mapError}</div> : (
+        <div class="map-hold" ref={boxEl}>
+          <div class="map-box" ref={mapEl} />
+          {!active && <button type="button" class="map-lock" onClick={() => setActive(true)}><span>눌러서 지도 움직이기</span></button>}
+        </div>
+      )}
       {visible.some(e => e.move) && (
         <ul class="map-routes" aria-label="이동 경로">
           {visible.filter(e => e.move).map(e => (

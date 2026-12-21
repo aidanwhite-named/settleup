@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/preact'
+import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { trip } from './fixtures'
 import { entry } from '../settle/helpers'
 
@@ -55,4 +55,15 @@ test('the full route is written under the map', () => {
   const move = { from: { name: '대전', lat: 36.3, lng: 127.4 }, to: { name: '증평', lat: 36.7, lng: 127.5 }, waypoints: [{ name: '청주' }], include: { toll: true, fuel: true }, roundTrip: true }
   const { container } = render(<MapView trip={trip} entries={[entry({ id: 'm', move })]} />)
   expect([...container.querySelectorAll('.map-routes li')].map(l => l.textContent)).toEqual(['대전 → 청주 → 증평 → 대전'])
+})
+
+test('the map stays still until pressed, and is still again after pressing elsewhere', () => {
+  render(<MapView trip={trip} entries={[entry({ id: 'a', place: { name: 'A', lat: 33.5, lng: 126.5 } })]} />)
+  const lock = () => screen.queryByRole('button', { name: '눌러서 지도 움직이기' })
+  fireEvent.click(lock()!)
+  expect(lock()).toBeNull()
+  fireEvent.pointerDown(document.querySelector('.map-box')!)
+  expect(lock()).toBeNull()
+  fireEvent.pointerDown(document.body)
+  expect(lock()).toBeTruthy()
 })
