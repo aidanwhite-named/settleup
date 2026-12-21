@@ -88,3 +88,32 @@ test('read-only sheet has no editable cells', () => {
   expect(screen.queryByRole('button', { name: '1행 금액' })).toBeNull()
   expect(screen.getByText('30,000원')).toBeTruthy()
 })
+
+test('a quick second edit builds on the first one before the save comes back', () => {
+  const { onSave } = setup()
+  fireEvent.click(cell('1행 금액'))
+  edit('금액 입력', '15000')
+  key('금액 입력', 'Enter')
+  fireEvent.click(cell('1행 지연'))
+  expect(onSave).toHaveBeenCalledTimes(2)
+  expect(onSave.mock.calls[1][0]).toMatchObject({ amount: 15000, participantIds: ['a', 'c'] })
+})
+
+test('Tab moves from the new row place cell to the next cell', () => {
+  setup()
+  fireEvent.click(cell('새 줄 장소'))
+  edit('장소 입력', '편의점')
+  key('장소 입력', 'Tab')
+  expect(screen.queryByLabelText('장소 입력')).toBeNull()
+  expect(screen.getByLabelText('분류 입력')).toBeTruthy()
+})
+
+test('a blur arriving after Tab does not close the next editor', () => {
+  setup()
+  fireEvent.click(cell('새 줄 장소'))
+  const input = screen.getByLabelText('장소 입력')
+  edit('장소 입력', '편의점')
+  key('장소 입력', 'Tab')
+  fireEvent.blur(input)
+  expect(screen.getByLabelText('분류 입력')).toBeTruthy()
+})

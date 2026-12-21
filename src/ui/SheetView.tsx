@@ -33,7 +33,8 @@ function Editor(props: {
   col: SheetCol
   initial: string
   invalid: boolean
-  onCommit(raw: string, move: 'stay' | 'next' | 'close'): void
+  /** true면 이 편집기는 끝난 것(닫히거나 다음 칸으로 감). 이후 blur는 무시한다. */
+  onCommit(raw: string, move: 'stay' | 'next' | 'close'): boolean
   onCancel(): void
   onPlace?(p: Place): void
   search: (q: string) => Promise<Place[]>
@@ -48,7 +49,7 @@ function Editor(props: {
 
   const commit = (move: 'stay' | 'next' | 'close') => {
     if (done.current) return
-    props.onCommit(value, move)
+    if (props.onCommit(value, move)) done.current = true
   }
   const onKeyDown = (ev: KeyboardEvent) => {
     if (ev.key === 'Enter') { ev.preventDefault(); commit('close') }
@@ -127,7 +128,24 @@ export function SheetView(props: {
   search?: (q: string) => Promise<Place[]>
 }) {
   const { trip, readOnly } = props
-  const entries = [...props.entries].sort((a, b) => a.at.localeCompare(b.at))
+  // 저장한 줄은 저장소에서 다시 읽어 올 때까지 여기서 들고 있는다(빠른 연속 편집이 이전 값을 덮어쓰지 않게).
+  const [local, setLocal] = useState<Map<string, Entry>>(new Map())
+  const [removed, setRemoved] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    setLocal(prev => {
+      const next = new Map(prev)
+      for (const e of props.entries) if (next.has(e.id) && same(next.get(e.id)!, e)) next.delete(e.id)
+      return next.size === prev.size ? prev : next
+    })
+    setRemoved(prev => {
+      const ids = new Set(props.entries.map(e => e.id))
+      const next = new Set([...prev].filter(id => ids.has(id)))
+      return next.size === prev.size ? prev : next
+    })
+  }, [props.entries])
+  const merged = props.entries.filter(e => !removed.has(e.id)).map(e => local.get(e.id) ?? e)
+  for (const e of local.values()) if (!props.entries.some(x => x.id === e.id) && !removed.has(e.id)) merged.push(e)
+  const entries = merged.sort((a, b) => a.at.localeCompare(b.at))
   const last = entries[entries.length - 1]
   const [draft, setDraft] = useState<Entry>(() => newDraft(trip, last))
   const [editing, setEditing] = useState<Editing>(null)
@@ -140,32 +158,36 @@ export function SheetView(props: {
     setDraft(d => (d.amount === 0 && !d.place.name && !d.memo ? newDraft(trip, last) : d))
   }, [last?.id, last?.at, last?.payerId])
 
-  const save = (e: Entry) => props.onSave?.(e)
+  const save = (e: Entry) => {
+    setLocal(prev => new Map(prev).set(e.id, e))
+    props.onSave?.(e)
+  }
   const nextCol = (col: SheetCol) => TEXT_COLS[(TEXT_COLS.indexOf(col) + 1) % TEXT_COLS.length]
 
-  const commitExisting = (e: Entry, col: SheetCol, raw: string, move: 'stay' | 'next' | 'close') => {
+  const commitExisting = (e: Entry, col: SheetCol, raw: string, move: 'stay' | 'next' | 'close'): boolean => {
     const r = applyCell(e, col, raw, trip)
     if (r.errors.length) {
       setError({ rowId: e.id, col, msg: r.errors[0] })
       if (move === 'close') setEditing(null)
-      return
+      return move === 'close'
     }
     setError(null)
     if (!same(r.entry, e)) save(r.entry)
     setEditing(move === 'next' ? { rowId: e.id, col: nextCol(col) } : null)
+    return true
   }
 
-  const commitDraft = (col: SheetCol, raw: string, move: 'stay' | 'next' | 'close') => {
+  const commitDraft = (col: SheetCol, raw: string, move: 'stay' | 'next' | 'close'): boolean => {
     if (col !== 'amount' && raw.trim() === rawValue(draft, col).trim()) {
       setEditing(move === 'next' ? { rowId: NEW, col: nextCol(col) } : null)
-      return
+      return true
     }
     const r = applyCell(draft, col, raw, trip)
     const fieldErr = col === 'amount' ? (r.entry.amount ? '' : '금액을 올바르게 입력하세요') : r.errors.find(x => !x.startsWith('금액')) ?? ''
     if (fieldErr) {
       setError({ rowId: NEW, col, msg: fieldErr })
       if (move === 'close') setEditing(null)
-      return
+      return move === 'close'
     }
     setError(null)
     const next = r.entry
@@ -178,6 +200,7 @@ export function SheetView(props: {
       setDraft(next)
       setEditing(move === 'next' ? { rowId: NEW, col: nextCol(col) } : null)
     }
+    return true
   }
 
   const pickPlace = (rowId: string, p: Place) => {
@@ -282,7 +305,7 @@ export function SheetView(props: {
             {!isDraft && (
               <>
                 <button type="button" class="ghost" aria-label={`${label} 상세`} title="상세(품목·사진·경로)" onClick={() => props.onDetail?.(e, e.move ? 'move' : 'expense')}>⋯</button>
-                <button type="button" class="ghost" aria-label={`${label} 삭제`} title="삭제" onClick={() => { if (confirm('이 지출을 삭제할까요?')) props.onDelete?.(e) }}>🗑</button>
+                <button type="button" class="ghost" aria-label={`${label} 삭제`} title="삭제" onClick={() => { if (confirm('이 지출을 삭제할까요?')) { setRemoved(prev => new Set(prev).add(e.id)); props.onDelete?.(e) } }}>🗑</button>
               </>
             )}
           </td>

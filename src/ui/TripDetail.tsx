@@ -61,13 +61,13 @@ export function TripDetail(props: { tripId: string; tab: Tab; go(hash: string): 
         <ShareBar trip={trip} onChange={reload} />
         <div class="desk">
           <div class="desk-main">
+            <SettlementView trip={trip} entries={entries} onBackup={backup} />
             <SheetView trip={trip} entries={entries}
               onSave={async e => { await saveEntry(e); reload() }}
               onDelete={async e => { await deleteEntry(e.id); reload() }}
               onDetail={(e, kind) => setMode(kind === 'move' ? { kind: 'move', entry: e ?? undefined } : { kind: 'expense', entry: e ?? undefined })} />
           </div>
           <aside class="desk-side">
-            <SettlementView trip={trip} entries={entries} onBackup={backup} />
             <MapView trip={trip} entries={entries} compact />
           </aside>
         </div>
