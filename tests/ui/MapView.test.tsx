@@ -4,15 +4,17 @@ import { entry } from '../settle/helpers'
 
 const overlays: any[] = []
 const lines: any[] = []
+const fits: any[] = []
+let level = 1
 let release: () => void
 vi.mock('../../src/map/kakao', () => ({
   loadKakao: () => new Promise(resolve => {
     release = () => {
       const k = {
         maps: {
-          Map: class { setBounds() {} panTo() {} },
+          Map: class { setBounds(b: any) { fits.push(b.pts) } relayout() {} getLevel() { return level } setLevel(l: number) { level = l } },
           LatLng: class { constructor(public la: number, public ln: number) {} },
-          LatLngBounds: class { extend() {} },
+          LatLngBounds: class { pts: any[] = []; extend(p: any) { this.pts.push([p.la, p.ln]) } },
           Polyline: class { constructor(o: any) { lines.push(o) } setMap() {} },
           CustomOverlay: class { constructor(o: any) { overlays.push(o) } setMap() {} },
         },
@@ -35,4 +37,16 @@ test('entries that arrive before the map loads are still drawn', async () => {
   release()
   await waitFor(() => expect(overlays.length).toBeGreaterThanOrEqual(2))
   expect(lines.length).toBeGreaterThanOrEqual(1)
+  expect(fits[0]).toEqual(expect.arrayContaining([[33.5, 126.5], [33.4, 126.6]]))
+  expect(level).toBe(4)
+  // 금액만 바뀌면 지도를 다시 맞추지 않는다
+  const n = fits.length
+  rerender(<MapView trip={trip} entries={es.map(e => ({ ...e, amount: 9 }))} />)
+  await new Promise(r => setTimeout(r, 20))
+  expect(fits.length).toBe(n)
+})
+
+test('no map when nothing has a location', () => {
+  const { container } = render(<MapView trip={trip} entries={[entry({})]} />)
+  expect(container.innerHTML).toBe('')
 })

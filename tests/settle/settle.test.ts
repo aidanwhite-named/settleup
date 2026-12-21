@@ -11,7 +11,7 @@ test('personal entries only count as the payer personal spend', () => {
   expect(s.total).toBe(9000)
   const b = s.people.find(p => p.memberId === 'b')!
   expect(b).toEqual({ memberId: 'b', share: 3000, paid: 0, balance: -3000, personal: 4000 })
-  expect(s.byCategory).toEqual({ meal: 9000, ticket: 0, transport: 0, etc: 0 })
+  expect(s.byCategory).toEqual({ meal: 9000, lodging: 0, flight: 0, ticket: 0, transport: 0, etc: 0 })
 })
 
 test('shares add up to total and balances to zero', () => {

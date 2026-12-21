@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'preact/hooks'
-import type { Trip } from '../model/types'
+import type { Entry, Trip } from '../model/types'
+import { hasMapData } from '../map/layout'
 import { loadShared } from '../share/client'
 import type { Snapshot } from '../share/snapshot'
-import { SettlementView } from './SettlementView'
-import { MapView } from './MapView'
+import { EntryCard, MapView } from './MapView'
 import { SheetView } from './SheetView'
-import { useWide } from './useWide'
 
 export function SharePage(props: { id: string }) {
   const [snap, setSnap] = useState<Snapshot | null | undefined>(undefined)
   const [err, setErr] = useState('')
-  const [tab, setTab] = useState<'settle' | 'map' | 'sheet'>('settle')
-  const wide = useWide()
+  const [open, setOpen] = useState<Entry | null>(null)
   useEffect(() => {
     loadShared(props.id).then(setSnap).catch(e => setErr((e as Error).message))
   }, [props.id])
@@ -22,44 +20,24 @@ export function SharePage(props: { id: string }) {
 
   const trip = snap.trip as Trip
   const photoUrl = (id: string) => Promise.resolve(snap.photos[id] ?? '')
-  const head = (
-    <>
-      <header class="top">
-        <h1>{trip.name} 정산</h1>
-      </header>
-      <p class="muted">{trip.startDate} ~ {trip.endDate} · {trip.members.map(m => m.name).join(', ')} · {snap.publishedAt.slice(0, 10)} 기준</p>
-    </>
-  )
-
-  if (wide) {
-    return (
-      <main class="page full">
-        {head}
-        <div class="desk">
-          <div class="desk-main">
-            <SettlementView trip={trip} entries={snap.entries} readOnly />
-          </div>
-          <aside class="desk-side">
-            <MapView trip={trip} entries={snap.entries} photoUrl={photoUrl} compact />
-          </aside>
-        </div>
-        <h2 class="section-title">지출 내역</h2>
-        <SheetView trip={trip} entries={snap.entries} readOnly />
-      </main>
-    )
-  }
+  const period = trip.startDate === trip.endDate ? trip.startDate : `${trip.startDate} ~ ${trip.endDate}`
 
   return (
-    <main class={tab === 'map' ? 'page wide' : 'page'}>
-      {head}
-      <nav class="tabs">
-        <button type="button" class={tab === 'settle' ? 'tab active' : 'tab'} onClick={() => setTab('settle')}>정산</button>
-        <button type="button" class={tab === 'sheet' ? 'tab active' : 'tab'} onClick={() => setTab('sheet')}>지출 내역</button>
-        <button type="button" class={tab === 'map' ? 'tab active' : 'tab'} onClick={() => setTab('map')}>동선 지도</button>
-      </nav>
-      {tab === 'settle' && <SettlementView trip={trip} entries={snap.entries} readOnly />}
-      {tab === 'sheet' && <SheetView trip={trip} entries={snap.entries} readOnly />}
-      {tab === 'map' && <MapView trip={trip} entries={snap.entries} photoUrl={photoUrl} />}
+    <main class="page full">
+      <header class="top"><h1>{trip.name} 정산</h1></header>
+      <p class="muted">{period} · {snap.publishedAt.slice(0, 10)} 기준</p>
+      <div class={hasMapData(snap.entries) ? 'desk with-map' : 'desk'}>
+        <SheetView trip={trip} entries={snap.entries} readOnly onDetail={e => setOpen(e)} />
+        <MapView trip={trip} entries={snap.entries} photoUrl={photoUrl} />
+      </div>
+      {open && (
+        <div class="drawer-backdrop" onClick={ev => { if (ev.target === ev.currentTarget) setOpen(null) }}>
+          <div class="drawer" role="dialog" aria-label="지출 사진">
+            <div class="row end"><button type="button" onClick={() => setOpen(null)}>닫기</button></div>
+            <div class="card"><EntryCard trip={trip} entry={open} photoUrl={photoUrl} /></div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

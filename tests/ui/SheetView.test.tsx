@@ -79,14 +79,14 @@ test('place search result saves coordinates', async () => {
   fireEvent.click(cell('1행 장소'))
   fireEvent.click(screen.getByRole('button', { name: '장소 검색' }))
   fireEvent.click(await screen.findByRole('button', { name: /흑돼지거리/ }))
-  await waitFor(() => expect(onSave).toHaveBeenCalled())
-  expect(onSave.mock.calls[0][0].place).toEqual({ name: '흑돼지거리', address: '제주시', lat: 33.51, lng: 126.52 })
+  await waitFor(() => expect(onSave.mock.calls.some(c => c[0].place.name === '흑돼지거리')).toBe(true))
+  expect(onSave.mock.calls.map(c => c[0].place)).toContainEqual({ name: '흑돼지거리', address: '제주시', lat: 33.51, lng: 126.52 })
 })
 
 test('read-only sheet has no editable cells', () => {
   render(<SheetView trip={trip} entries={rows} readOnly />)
   expect(screen.queryByRole('button', { name: '1행 금액' })).toBeNull()
-  expect(screen.getByText('30,000원')).toBeTruthy()
+  expect(screen.getByRole('cell', { name: '30,000' })).toBeTruthy()
 })
 
 test('a quick second edit builds on the first one before the save comes back', () => {
@@ -116,4 +116,88 @@ test('a blur arriving after Tab does not close the next editor', () => {
   key('장소 입력', 'Tab')
   fireEvent.blur(input)
   expect(screen.getByLabelText('분류 입력')).toBeTruthy()
+})
+
+const dayTrip = { ...trip, endDate: trip.startDate }
+const headers = () => screen.getAllByRole('columnheader').map(h => h.textContent)
+const totals = () => screen.getAllByRole('rowheader').map(h => h.textContent)
+
+test('day trips show only place, amount, payer and people', () => {
+  setup({ trip: dayTrip })
+  expect(headers()).toEqual(['장소', '금액', '낸 사람', '민수', '지연', '현우', ''])
+  expect(totals()).toEqual(['비용', '낸 돈', '차액'])
+})
+
+test('overnight trips add time, category, personal, memo and only the categories in use', () => {
+  setup({ entries: [...rows, entry({ id: 'r3', at: '2027-01-10T20:00', amount: 60000, category: 'lodging' })] })
+  expect(headers()).toEqual(['일시', '장소', '분류', '금액', '낸 사람', '민수', '지연', '현우', '개인', '메모', ''])
+  expect(totals()).toEqual(['🍽️ 식사', '🏨 숙소', '비용', '낸 돈', '차액'])
+})
+
+test('settlement sits under the expenses in the same table', () => {
+  setup({ trip: dayTrip, entries: [entry({ id: 'x', amount: 5000, participantIds: ['b'] }), entry({ id: 'y', amount: 15000, participantIds: ['c'] })] })
+  expect(screen.getAllByRole('table')).toHaveLength(1)
+  expect(screen.getByRole('row', { name: /^비용/ }).textContent).toBe('비용20,000-5,00015,000')
+  expect(screen.getByRole('row', { name: /^차액/ }).textContent).toBe('차액+20,000−5,000−15,000')
+  expect(screen.getByText('현우 → 민수 15,000원')).toBeTruthy()
+})
+
+test('simple new row: Enter on the place goes to the amount, saved as etc', () => {
+  const { onSave } = setup({ trip: dayTrip })
+  fireEvent.click(cell('새 줄 장소'))
+  edit('장소 입력', '편의점')
+  key('장소 입력', 'Enter')
+  edit('금액 입력', '4500')
+  key('금액 입력', 'Enter')
+  expect(onSave.mock.calls[0][0]).toMatchObject({ place: { name: '편의점' }, amount: 4500, category: 'etc', createdAt: expect.any(Number) })
+})
+
+test('adding a person while typing a new row includes them in it', () => {
+  const onAddMember = vi.fn()
+  const onSave = vi.fn()
+  const { rerender } = render(<SheetView trip={dayTrip} entries={[]} onSave={onSave} onAddMember={onAddMember} />)
+  fireEvent.click(cell('새 줄 장소'))
+  edit('장소 입력', '편의점')
+  key('장소 입력', 'Escape')
+  fireEvent.click(cell('새 줄 장소'))
+  edit('장소 입력', '편의점')
+  key('장소 입력', 'Enter')
+  key('금액 입력', 'Escape')
+  fireEvent.click(cell('+ 사람'))
+  edit('새 일행 이름', '수아')
+  key('새 일행 이름', 'Enter')
+  expect(onAddMember).toHaveBeenCalledWith('수아')
+  expect(onAddMember).toHaveBeenCalledTimes(1)
+  rerender(<SheetView trip={{ ...dayTrip, members: [...trip.members, { id: 'd', name: '수아' }] }} entries={[]} onSave={onSave} />)
+  fireEvent.click(cell('새 줄 금액'))
+  edit('금액 입력', '4000')
+  key('금액 입력', 'Enter')
+  expect(onSave.mock.calls[0][0].participantIds).toEqual(['a', 'b', 'c', 'd'])
+})
+
+test('a typed place gets its location, keeping its name and edits made meanwhile', async () => {
+  let answer: (p: any[]) => void = () => {}
+  const search = vi.fn(() => new Promise<any[]>(res => { answer = res }))
+  const { onSave } = setup({ entries: [rows[0]], search })
+  expect(search).toHaveBeenCalledWith('흑돼지집')
+  fireEvent.click(cell('1행 금액'))
+  edit('금액 입력', '15000')
+  key('금액 입력', 'Enter')
+  answer([{ name: '흑돼지집 본점', address: '제주시', lat: 33.5, lng: 126.5 }])
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+  expect(onSave.mock.calls[1][0]).toMatchObject({ amount: 15000, place: { name: '흑돼지집', address: '제주시', lat: 33.5, lng: 126.5 } })
+  expect(search).toHaveBeenCalledTimes(1)
+})
+
+test('failed or empty lookups neither save nor repeat', async () => {
+  for (const search of [vi.fn(async () => { throw new Error('offline') }), vi.fn(async () => [])]) {
+    const onSave = vi.fn()
+    const { rerender, unmount } = render(<SheetView trip={trip} entries={[rows[0]]} onSave={onSave} search={search} />)
+    await Promise.resolve()
+    rerender(<SheetView trip={trip} entries={[{ ...rows[0], memo: 'x' }]} onSave={onSave} search={search} />)
+    await new Promise(r => setTimeout(r, 20))
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(onSave).not.toHaveBeenCalled()
+    unmount()
+  }
 })
