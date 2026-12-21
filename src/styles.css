@@ -276,11 +276,14 @@ button.name-slot:hover { background: var(--accent-soft); }
 .name-slot.empty::after { content: '+'; }
 th.member:nth-child(even) .name-slot.empty { border-radius: 10px var(--cut) 10px 10px; }
 th.member:nth-child(3n) .name-slot.empty { border-radius: 10px 10px var(--cut) 10px; }
-th.member button.name-slot { min-height: 2.9rem; }
-th.member button.name-slot:not(.empty) { padding-top: 1.1rem; }
-.slot-remove { position: absolute; top: .2rem; right: .75rem; width: 1.5rem; height: 1.3rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: .72rem; line-height: 1; }
-.slot-remove::before { content: '✕'; }
-.slot-remove:hover { color: var(--minus); }
+table.sheet-table th.member:has(.slot-remove) { padding-top: .65rem; }
+th.member button.name-slot:not(.empty) { background: var(--accent-soft); }
+/* 칸의 오른쪽 위 모서리에 걸친 동그란 지우기 표시 */
+.slot-remove { position: absolute; z-index: 1; top: .1rem; right: .15rem; width: 1.15rem; height: 1.15rem; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: #737b98; color: #fff; box-shadow: 0 0 0 2px var(--card); }
+.slot-remove::before { content: ''; width: .5rem; height: .5rem; background: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, currentColor 43% 57%, transparent 57%); }
+/* 손가락으로도 누르기 쉽게 누르는 자리만 넓힌다 */
+.slot-remove::after { content: ''; position: absolute; inset: -.35rem; }
+.slot-remove:hover { background: var(--minus); }
 table.sheet-table thead th:has(.name-editor) { z-index: 6; }
 /* 이름을 적는 동안 너비 조절선이 창 위로 비쳐 보이지 않게 */
 th:has(.name-editor) .col-resize { display: none; }
