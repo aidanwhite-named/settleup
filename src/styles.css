@@ -378,14 +378,14 @@ table.sheet-table thead th.num:not(.member) { padding-right: .8rem; }
 .album-head h2 { margin: 0; }
 .album-head .muted { font-size: .85rem; }
 .album-head .add-photo { margin-left: auto; align-self: center; overflow: hidden; }
-.receipt-list.trip .receipt { width: 150px; }
-.receipt-list.trip .receipt img { height: 150px; object-position: center; }
+.receipt-list.trip .receipt img { aspect-ratio: 1; object-position: center; }
 .lightbox-tools { position: absolute; bottom: 1.25rem; left: 50%; transform: translateX(-50%); display: flex; gap: .5rem; white-space: nowrap; }
 .lightbox-tools button { font-size: .9rem; }
 .lightbox-tools .remove { color: var(--minus); }
-.receipt-list { display: flex; flex-wrap: wrap; gap: .6rem; }
-.receipt { width: 120px; padding: 0; overflow: hidden; }
-.receipt img { display: block; width: 100%; height: 140px; object-fit: cover; object-position: top; }
+/* 좁은 칸에서도 한 줄에 석 장은 들어가고, 넓으면 150px 안팎으로 더 많이 들어간다 */
+.receipt-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 30%), 1fr)); gap: .6rem; }
+.receipt { min-width: 0; padding: 0; overflow: hidden; }
+.receipt img { display: block; width: 100%; aspect-ratio: 6 / 7; object-fit: cover; object-position: top; }
 .receipt span { display: block; padding: .35rem .5rem; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 600px) {
