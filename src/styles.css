@@ -121,3 +121,10 @@ td.minus { color: var(--minus); font-weight: 600; }
 .entry-card { padding: 0 .75rem .75rem 2.9rem; display: flex; flex-direction: column; gap: .3rem; }
 .row.between { justify-content: space-between; align-items: center; }
 .thumbs a.thumb { display: block; }
+
+/* 공유 */
+.share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .5rem; }
+.share-bar button { font-size: .85rem; padding: .35rem .7rem; }
+.share-bar small { flex-basis: 100%; }
+button.tab { border: 0; border-bottom: 2px solid transparent; background: none; border-radius: 0; }
+button.tab.active { border-color: var(--accent); }

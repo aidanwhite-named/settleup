@@ -2,6 +2,7 @@ import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { TripList } from './ui/TripList'
 import { TripDetail } from './ui/TripDetail'
+import { SharePage } from './ui/SharePage'
 import { requestPersistence } from './store/db'
 import './styles.css'
 
@@ -23,5 +24,6 @@ function App() {
   return <TripList go={go} />
 }
 
-requestPersistence()
-render(<App />, document.getElementById('app')!)
+const shared = /^\/s\/([^/]+)\/?$/.exec(location.pathname)
+if (!shared) requestPersistence()
+render(shared ? <SharePage id={decodeURIComponent(shared[1])} /> : <App />, document.getElementById('app')!)
