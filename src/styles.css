@@ -131,3 +131,13 @@ button.tab.active { border-color: var(--accent); }
 .thumb { padding: 0; border: 0; }
 .lightbox { position: fixed; inset: 0; background: #000c; display: grid; place-items: center; z-index: 100; padding: 1rem; }
 .lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+
+/* 정산표 */
+.table-scroll { overflow-x: auto; }
+table.matrix th, table.matrix td { text-align: right; }
+table.matrix th:first-child { text-align: left; }
+table.matrix thead th { font-weight: 600; color: var(--muted); font-size: .82rem; }
+table.matrix .sep { border-left: 2px solid var(--line); }
+table.matrix .strong { font-weight: 700; }
+table.matrix tfoot tr.total th, table.matrix tfoot tr.total td { font-weight: 700; border-top: 2px solid var(--text); border-bottom: 0; }
+.settle-table h3 { margin: 1rem 0 .25rem; }
