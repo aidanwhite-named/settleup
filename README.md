@@ -13,11 +13,11 @@
 
 ### 카카오 디벨로퍼스 (https://developers.kakao.com)
 1. 내 애플리케이션 → 애플리케이션 추가
-2. 앱 설정 → 플랫폼 → Web 플랫폼 등록 → 사이트 도메인에 `http://localhost:5173`, `http://localhost:8788` 추가
+2. [앱] → [플랫폼 키] → JavaScript 키의 JavaScript SDK 도메인에 `http://localhost:5173`, `http://localhost:8788` 추가
    (배포 후 `https://<프로젝트>.pages.dev`도 추가)
-3. 카카오맵 사용 설정을 켠다
-4. 앱 키에서 **JavaScript 키**와 **REST API 키**를 확인
-5. 카카오모빌리티 길찾기 사용 조건·무료 쿼터는 앱 관리 화면의 [쿼터]에서 확인
+3. [카카오맵] → [사용 설정] → 상태를 ON
+4. [앱] → [플랫폼 키]에서 **JavaScript 키**와 **REST API 키**를 확인
+5. 자동차 길찾기는 같은 REST API 키로 별도 신청 없이 사용(개인·비상업, 하루 10,000건 무료 — https://developers.kakaomobility.com/price/)
 
 ### 키 넣기 (채팅이나 git에 올리지 말 것 — 두 파일 모두 .gitignore에 있음)
 - `.env.local` (브라우저용 JavaScript 키)
