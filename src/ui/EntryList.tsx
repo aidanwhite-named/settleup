@@ -1,11 +1,7 @@
 import { CATEGORY_ICON, type Entry, type Trip } from '../model/types'
 import { won } from '../model/validate'
+import { dayNumber } from '../map/layout'
 
-export function dayNumber(trip: Trip, at: string): number {
-  const d0 = Date.UTC(+trip.startDate.slice(0, 4), +trip.startDate.slice(5, 7) - 1, +trip.startDate.slice(8, 10))
-  const d1 = Date.UTC(+at.slice(0, 4), +at.slice(5, 7) - 1, +at.slice(8, 10))
-  return Math.round((d1 - d0) / 86400000) + 1
-}
 
 export function EntryList(props: { trip: Trip; entries: Entry[]; onEdit(e: Entry): void; onDelete(e: Entry): void }) {
   const { trip, entries } = props

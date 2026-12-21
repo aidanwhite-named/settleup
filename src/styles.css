@@ -95,3 +95,29 @@ td.minus { color: var(--minus); font-weight: 600; }
 .cats { list-style: none; padding: 0; margin: 0; }
 .cats li { display: flex; justify-content: space-between; padding: .35rem 0; }
 .cats .total { font-weight: 700; border-top: 1px solid var(--line); margin-top: .25rem; padding-top: .5rem; }
+
+/* 지도 */
+.map-layout { display: grid; grid-template-columns: 1fr; gap: .75rem; }
+@media (min-width: 768px) {
+  .map-layout { grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); align-items: start; }
+  .map-col { position: sticky; top: .5rem; }
+  .timeline { max-height: calc(100vh - 9rem); overflow: auto; }
+}
+.map-box { height: 55vh; min-height: 320px; border-radius: 12px; border: 1px solid var(--line); background: #e9ecef; overflow: hidden; }
+.map-error { display: flex; align-items: center; justify-content: center; text-align: center; padding: 1.5rem; color: var(--muted); }
+.day-filter { margin-bottom: .5rem; }
+.chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.dot { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; }
+.pin { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; color: #fff; font-weight: 700; font-size: .85rem; padding: 0; box-shadow: 0 1px 4px #0006; cursor: pointer; }
+.pin.on { transform: scale(1.3); box-shadow: 0 0 0 3px #fff, 0 2px 8px #0008; }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.day-head { font-weight: 700; font-size: .9rem; margin: .75rem 0 .35rem; }
+.tl-item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: .35rem; }
+.tl-item.on { border-color: var(--accent); }
+.tl-item.move { background: transparent; border-style: dashed; }
+.tl-head { display: flex; align-items: center; gap: .6rem; width: 100%; border: 0; background: none; text-align: left; padding: .6rem .7rem; }
+.tl-badge { flex: none; width: 26px; height: 26px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .8rem; }
+.tl-badge.move { background: none; font-size: 1.1rem; }
+.entry-card { padding: 0 .75rem .75rem 2.9rem; display: flex; flex-direction: column; gap: .3rem; }
+.row.between { justify-content: space-between; align-items: center; }
+.thumbs a.thumb { display: block; }
