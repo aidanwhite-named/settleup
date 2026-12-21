@@ -1,14 +1,15 @@
-import { Fragment } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { CATEGORIES, CATEGORY_ICON, CATEGORY_LABEL, compareEntries, hasCoords, tripMode, type Entry, type Place, type Trip } from '../model/types'
-import { won } from '../model/validate'
-import { entryShares } from '../settle/split'
-import { applyCell, draftReady, newDraft, toggleMember, type SheetCol } from '../sheet/edit'
+import { Fragment, type ComponentChildren } from 'preact'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { CATEGORIES, CATEGORY_ICON, CATEGORY_LABEL, blankMember, compareEntries, hasCoords, isTransport, namedTrip, resolveEntry, tripMode, unresolveEntry, type Category, type Entry, type Member, type MoveInfo, type Place, type Trip } from '../model/types'
+import { memberUsage, won } from '../model/validate'
+import { entryPayments, entryShares } from '../settle/split'
+import { applyCell, draftReady, dropMember, newDraft, toggleMember, type SheetCol } from '../sheet/edit'
 import { dayNumber, entryTitle } from '../map/layout'
 import { searchPlaces } from '../map/kakao'
 import { anchorFor, pickPlace } from '../map/locate'
 import { settlementMatrix, type MatrixRow } from '../settle/matrix'
 import { minimizeTransfers } from '../settle/settle'
+import { Mark, personLook } from './people'
 import { useColWidths } from './useColWidths'
 
 const COL_NAME: Record<SheetCol, string> = {
@@ -16,6 +17,7 @@ const COL_NAME: Record<SheetCol, string> = {
 }
 const TEXT_COLS: SheetCol[] = ['at', 'place', 'category', 'amount', 'memo']
 const SIMPLE_COLS: SheetCol[] = ['place', 'amount']
+const QUICK: Category[] = ['meal', 'ticket', 'lodging', 'flight', 'etc']
 const NEW = '__new'
 
 /** 편집을 끝낸 뒤 갈 곳: 닫기 / 다음 칸 / 그 줄의 금액 칸 */
@@ -40,6 +42,18 @@ function rawValue(e: Entry, col: SheetCol): string {
 }
 
 const same = (a: Entry, b: Entry) => JSON.stringify(a) === JSON.stringify(b)
+
+/** 들르는 순서와 대수를 일반 항목과 다르게 보여 준다 */
+function RouteTitle({ move }: { move: MoveInfo }) {
+  const spots = [move.from, ...move.waypoints, move.to, ...(move.roundTrip ? [move.from] : [])].map(p => p.name || '?')
+  const cars = move.drivers?.length ?? 1
+  return (
+    <span class="route-title">
+      {spots.map((name, i) => <Fragment key={i}>{i > 0 && <i> → </i>}<span class="spot">{name}</span></Fragment>)}
+      {cars > 1 && <> <span class="kind">{cars}대</span></>}
+    </span>
+  )
+}
 
 function Editor(props: {
   col: SheetCol
@@ -136,25 +150,51 @@ function Editor(props: {
 const num = (n: number) => n.toLocaleString('ko-KR')
 const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0')
 
-function AddMember(props: { onAdd(name: string): void }) {
-  const [name, setName] = useState<string | null>(null)
+/** 이름 칸을 누르면 뜨는 작은 창. 이름을 적거나, 사람을 뺀다. 비워 두면 빈칸으로 남는다. */
+function NameEditor(props: { initial: string; index: number; onCommit(name: string, next: boolean): void; onCancel(): void; onRemove(): void }) {
+  const [name, setName] = useState(props.initial)
+  const ref = useRef<HTMLInputElement>(null)
+  const box = useRef<HTMLSpanElement>(null)
   const done = useRef(false)
-  if (name === null) return <button type="button" onClick={() => { done.current = false; setName('') }}>+ 사람</button>
-  const finish = () => {
+  // 다음 칸으로 넘어가며 바로 친 글자가 사라지지 않게 그리자마자 커서를 둔다
+  useLayoutEffect(() => {
+    const el = box.current
+    const cell = el?.closest('th')
+    if (el && cell) {
+      cell.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      const at = cell.getBoundingClientRect()
+      // 표가 가로로 스크롤돼도 잘리지 않도록 화면 기준으로 띄운다
+      el.style.left = `${Math.max(8, Math.min(at.left, innerWidth - el.offsetWidth - 8))}px`
+      el.style.top = `${at.top - 4}px`
+    }
+    ref.current?.focus({ preventScroll: true })
+    ref.current?.select()
+  }, [])
+  const finish = (next: boolean) => {
     if (done.current) return
     done.current = true
-    if (name.trim()) props.onAdd(name.trim())
-    setName(null)
+    props.onCommit(name.trim(), next)
   }
+  const keepFocus = (ev: MouseEvent) => ev.preventDefault()
   return (
-    <input class="add-member-input" aria-label="새 일행 이름" placeholder="이름" value={name} ref={el => { el?.focus() }}
-      onInput={ev => setName((ev.target as HTMLInputElement).value)}
-      onBlur={finish}
-      onKeyDown={ev => {
-        if (ev.isComposing) return
-        if (ev.key === 'Enter') { ev.preventDefault(); finish() }
-        if (ev.key === 'Escape') { done.current = true; setName(null) }
-      }} />
+    <span class="name-editor" ref={box}>
+      <span class="name-line">
+        <Mark index={props.index} />
+        <input ref={ref} aria-label="이름 입력" placeholder="이름" value={name}
+          onInput={ev => setName((ev.target as HTMLInputElement).value)}
+          onBlur={() => finish(false)}
+          onKeyDown={ev => {
+            if (ev.isComposing) return // 한글 조합 중의 Enter는 글자 확정이다
+            if (ev.key === 'Enter' || ev.key === 'Tab') { ev.preventDefault(); finish(ev.key === 'Tab') }
+            else if (ev.key === 'Escape') { ev.preventDefault(); done.current = true; props.onCancel() }
+          }} />
+      </span>
+      <span class="name-actions">
+        <button type="button" class="remove" onMouseDown={keepFocus}
+          onClick={() => { done.current = true; props.onRemove() }}>{props.initial ? '이 사람 빼기' : '빈칸 없애기'}</button>
+        <button type="button" class="primary" onMouseDown={keepFocus} onClick={() => finish(false)}>확인</button>
+      </span>
+    </span>
   )
 }
 
@@ -166,10 +206,16 @@ export function SheetView(props: {
   onSave?(e: Entry): void
   onDelete?(e: Entry): void
   onDetail?(e: Entry | null, kind: 'expense' | 'move'): void
-  onAddMember?(name: string): void
+  /** 새로 쓰다 만 글이 있는 입력 창 */
+  unfinished?: { expense: boolean; move: boolean }
+  onMembers?(members: Member[]): void
   search?: (q: string) => Promise<Place[]>
 }) {
-  const { trip, readOnly } = props
+  const { readOnly } = props
+  // 계산과 선택은 이름을 적은 사람만, 표의 칸은 빈칸까지
+  const trip = namedTrip(props.trip)
+  const slots = readOnly ? trip.members : props.trip.members
+  const lookOf = (id: string) => props.trip.members.findIndex(m => m.id === id)
   const simple = tripMode(trip) === 'simple'
   const cols = simple ? SIMPLE_COLS : TEXT_COLS
   const draftCategory = simple ? 'etc' : 'meal'
@@ -185,15 +231,18 @@ export function SheetView(props: {
   }, [props.entries])
   const merged = props.entries.filter(e => !removed.has(e.id)).map(e => local.get(e.id) ?? e)
   for (const e of local.values()) if (!removed.has(e.id) && !props.entries.some(x => x.id === e.id)) merged.push(e)
-  const entries = merged.sort(compareEntries)
-  const last = entries[entries.length - 1]
+  const stored = merged.sort(compareEntries)
+  const resolved = stored.map(e => resolveEntry(e, trip))
+  const last = resolved[resolved.length - 1]
+  // 일시가 없는 간단 모드는 이동비를 아래에 따로 묶는다. 상세 모드는 일정 순서를 지키고 색으로만 구분한다
+  const entries = simple ? [...resolved.filter(e => !isTransport(e)), ...resolved.filter(isTransport)] : resolved
   const [draftBase, setDraft] = useState<Entry>(() => newDraft(trip, last, draftCategory))
   const [editing, setEditing] = useState<Editing>(null)
+  const [naming, setNaming] = useState<string | null>(null)
   const [error, setError] = useState<{ rowId: string; col: string; msg: string } | null>(null)
-  // 낸 사람은 표 위에서 고르고, 고르기 전에는 마지막 지출과 같은 사람
-  const [chosenPayer, setPayer] = useState<string | null>(null)
-  const payer = [chosenPayer, last?.payerId].find(id => trip.members.some(p => p.id === id)) ?? trip.members[0]?.id ?? ''
-  const draft: Entry = { ...draftBase, payerId: payer, participantIds: draftBase.personal ? [payer] : draftBase.participantIds }
+  // 낸 사람은 맨 앞 사람. 다른 사람이 냈으면 그 줄의 ⋯에서 바꾼다
+  const payer = trip.members[0]?.id ?? ''
+  const draft: Entry = { ...draftBase, payerId: payer, participantIds: draftBase.personal ? [payer].filter(Boolean) : draftBase.participantIds }
   const names = new Map(trip.members.map(m => [m.id, m.name]))
   const search = props.search ?? searchPlaces
 
@@ -210,15 +259,16 @@ export function SheetView(props: {
     })
   }, [last?.id, last?.at, memberIds, draftCategory, trip.startDate])
 
-  const rows = useRef(entries)
-  rows.current = entries
-  const save = (e: Entry) => {
+  const rows = useRef(stored)
+  rows.current = stored
+  const save = (shown: Entry) => {
+    const before = rows.current.find(x => x.id === shown.id)
+    const e = before ? unresolveEntry(shown, before, trip) : shown
     rows.current = rows.current.map(x => (x.id === e.id ? e : x))
     setLocal(prev => new Map(prev).set(e.id, e))
     props.onSave?.(e)
   }
   const remove = (e: Entry) => {
-    if (!confirm(`'${entryTitle(e)}' 항목을 삭제할까요?`)) return
     rows.current = rows.current.filter(x => x.id !== e.id)
     setRemoved(prev => new Set(prev).add(e.id))
     setError(null)
@@ -255,7 +305,7 @@ export function SheetView(props: {
   }
   useEffect(() => {
     if (readOnly) return
-    for (const e of entries) if (hasCoords(e.place)) tried.current.delete(locateKey(e))
+    for (const e of stored) if (hasCoords(e.place)) tried.current.delete(locateKey(e))
     locateAll()
   }, [props.entries, local])
 
@@ -274,7 +324,7 @@ export function SheetView(props: {
     if (col === 'place' && !raw.trim()) {
       // 이름을 비우면 지우려는 것으로 본다. 취소하면 원래 이름이 남는다.
       setEditing(null)
-      remove(e)
+      if (confirm(`'${entryTitle(e)}' 항목을 삭제할까요?`)) remove(e)
       return true
     }
     const r = applyCell(e, col, raw, trip)
@@ -324,13 +374,45 @@ export function SheetView(props: {
     if (r.entry !== e) save(r.entry)
   }
 
+  const nameSlot = (m: Member, name: string, next: boolean) => {
+    const used = memberUsage(m.id, stored)
+    if (!name && m.name && used > 0) {
+      setNaming(null)
+      return setError({ rowId: '', col: '', msg: `${m.name}: ${used}건의 지출에 포함되어 있어 이름을 비울 수 없습니다. 빼려면 '이 사람 빼기'를 누르세요` })
+    }
+    setError(null)
+    if (name !== m.name) props.onMembers?.(slots.map(x => (x.id === m.id ? { ...x, name } : x)))
+    setNaming(next ? slots[slots.findIndex(x => x.id === m.id) + 1]?.id ?? null : null)
+  }
+  const removeSlot = (m: Member) => {
+    setNaming(null)
+    const used = stored.filter(e => memberUsage(m.id, [e]) > 0)
+    const changed = used.map(e => dropMember(e, m.id))
+    const stuck = used.filter((_, i) => !changed[i])
+    if (stuck.length > 0) {
+      const which = stuck.slice(0, 3).map(e => `'${entryTitle(e)}'`).join(', ') + (stuck.length > 3 ? ` 외 ${stuck.length - 3}건` : '')
+      return setError({ rowId: '', col: '', msg: `${m.name}: 직접 냈거나 혼자 쓴 지출(${which})이 있어 뺄 수 없습니다. 그 줄의 ⋯에서 낸 사람이나 함께한 사람을 먼저 바꾸세요` })
+    }
+    if (used.length > 0 && !confirm(`${m.name}: 이 사람을 뺄까요? 지출 ${used.length}건을 남은 사람끼리 다시 나눕니다.`)) return
+    setError(null)
+    for (const e of changed) if (e) save(e)
+    props.onMembers?.(slots.filter(x => x.id !== m.id))
+  }
+
+  // 간단 모드에는 분류 칸이 없으므로 이름 앞에 붙여 준다
+  const kind = (e: Entry) => simple && e.category !== 'etc' && <span class="kind">{CATEGORY_LABEL[e.category]}</span>
+  const startRow = (category: Category) => {
+    setError(null)
+    setDraft(d => ({ ...d, category }))
+    setEditing({ rowId: NEW, col: 'place' })
+  }
   const display = (e: Entry, col: SheetCol, isDraft: boolean) => {
     switch (col) {
       case 'at': return `${e.at.slice(5, 10).replace('-', '/')} ${e.at.slice(11, 16)}`
       case 'place':
-        if (e.move) return `🚗 ${e.move.from.name || '?'} → ${e.move.to.name || '?'}`
-        if (isDraft && !e.place.name) return ''
-        return <>{e.place.name}{hasCoords(e.place) && <span class="pin-mark" title={e.place.address ?? '위치 있음'}>📍</span>}{simple && e.personal && <span class="muted"> · 개인</span>}</>
+        if (e.move) return <RouteTitle move={e.move} />
+        if (isDraft && !e.place.name) return simple && e.category !== 'etc' ? <>{kind(e)}<span class="muted">이름 입력</span></> : ''
+        return <>{kind(e)}{e.place.name}{hasCoords(e.place) && <span class="pin-mark" title={e.place.address ?? '위치 있음'}>📍</span>}{simple && e.personal && <span class="muted"> · 개인</span>}</>
       case 'category': return `${CATEGORY_ICON[e.category]} ${CATEGORY_LABEL[e.category]}`
       case 'amount': return e.amount ? num(e.amount) : ''
       case 'personal': return e.personal ? '✓' : ''
@@ -340,12 +422,14 @@ export function SheetView(props: {
 
   const colIds = [
     ...(simple ? ['place', 'amount'] : ['at', 'place', 'category', 'amount']),
-    ...trip.members.map(p => `m:${p.id}`),
+    ...slots.map(p => `m:${p.id}`),
     ...(simple ? [] : ['personal', 'memo']),
     ...(readOnly ? [] : ['actions']),
   ]
   const widths = useColWidths(colIds)
-  const showPayer = trip.members.length > 1
+  // 맨 앞 사람이 아닌 사람이 낸 지출에만 표시한다
+  const payersOf = (e: Entry) => Object.keys(entryPayments(e))
+  const oddPayer = (e: Entry) => !!e.payerId && payersOf(e).join() !== payer
   const renderRow = (e: Entry, label: string, isDraft: boolean) => {
     const rowId = isDraft ? NEW : e.id
     const shares = isDraft ? {} : entryShares(e)
@@ -388,14 +472,15 @@ export function SheetView(props: {
       )
     }
     return (
-      <tr key={rowId} class={isDraft ? 'draft' : e.personal ? 'personal' : ''}>
+      <tr key={rowId} class={isDraft ? 'draft' : [isTransport(e) && 'move', e.personal && 'personal'].filter(Boolean).join(' ')}>
         {!simple && td('at', 'c-at')}
         {td('place', 'c-place')}
         {!simple && td('category', 'c-cat')}
         {td('amount', 'num c-amount')}
-        {trip.members.map(m => {
+        {slots.map(m => {
+          if (!m.name.trim()) return <td class="num member blank" />
           const inRow = !isDraft && !e.personal && (e.participantIds.includes(m.id) || e.items.some(i => i.participantIds.includes(m.id)))
-          const paid = showPayer && e.payerId === m.id && <span class="paid-mark" title="낸 사람">낸</span>
+          const paid = oddPayer(e) && payersOf(e).includes(m.id) && <span class="paid-mark" title="낸 사람" style={{ background: personLook(lookOf(m.id)).bg, color: personLook(lookOf(m.id)).fg }}>낸</span>
           const text = isDraft ? (e.participantIds.includes(m.id) ? '✓' : '·') : inRow ? (e.amount ? num(shares[m.id] ?? 0) : '✓') : e.personal ? '' : '·'
           const invalid = error?.rowId === rowId && error.col === m.id
           if (readOnly) return <td class={'num member' + (inRow ? ' on' : '')}>{paid}{text}</td>
@@ -429,6 +514,15 @@ export function SheetView(props: {
 
   const m = settlementMatrix(trip.members, entries)
   const transfers = minimizeTransfers(m.rows)
+  // 새 칸이 화면 밖에 생기면 안 늘어난 것처럼 보이므로, 추가한 칸까지 표를 밀어 준다
+  const scroller = useRef<HTMLDivElement>(null)
+  const grew = useRef(false)
+  useLayoutEffect(() => {
+    if (!grew.current) return
+    grew.current = false
+    const heads = scroller.current?.querySelectorAll('th.member')
+    heads?.[heads.length - 1]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [slots.length])
   const rowOf = new Map(m.rows.map(r => [r.memberId, r]))
   const lead = simple ? 1 : 3
   const tail = (simple ? 0 : 2) + (readOnly ? 0 : 1)
@@ -438,8 +532,10 @@ export function SheetView(props: {
       <tr class={cls}>
         <th scope="row" class="c-place" colSpan={lead}>{label}</th>
         <td class="num">{isBalance ? '' : num(pick(m.total))}</td>
-        {trip.members.map(p => {
-          const v = pick(rowOf.get(p.id)!)
+        {slots.map(p => {
+          const row = rowOf.get(p.id)
+          if (!row) return <td class="num" />
+          const v = pick(row)
           if (isBalance) return <td class={'num' + (v > 0 ? ' plus' : v < 0 ? ' minus' : '')}>{signed(v)}</td>
           return <td class="num">{v ? num(v) : '-'}</td>
         })}
@@ -448,25 +544,31 @@ export function SheetView(props: {
     )
   }
 
-  const th = (col: string, label: string, cls = '') => (
+  const slotHead = (p: Member, i: number) => {
+    if (readOnly || !props.onMembers) return <span class="name-slot"><Mark index={lookOf(p.id)} /><span>{p.name}</span></span>
+    if (naming === p.id) {
+      return <NameEditor key={p.id} index={i} initial={p.name} onCommit={(name, next) => nameSlot(p, name, next)} onCancel={() => setNaming(null)} onRemove={() => removeSlot(p)} />
+    }
+    return (
+      <button type="button" class={p.name ? 'name-slot' : 'name-slot empty'} title="눌러서 이름 적기"
+        aria-label={p.name ? `${p.name} 이름 바꾸기` : `${i + 1}번 이름 칸`} onClick={() => setNaming(p.id)}>{p.name && <><Mark index={i} /><span>{p.name}</span></>}</button>
+    )
+  }
+  const th = (col: string, label: ComponentChildren, cls = '') => (
     <th key={col} class={cls} data-col={col}>
       {label}
       {col !== 'actions' && <span class="col-resize" aria-hidden="true" title="끌어서 너비 조절 · 두 번 누르면 처음대로" {...widths.handle(col)} />}
     </th>
   )
 
+  const numbered = entries.map((e, i) => ({ e, i }))
+  const moves = numbered.filter(({ e }) => isTransport(e))
+  const body = simple ? numbered.filter(({ e }) => !isTransport(e)) : numbered
   let lastDay = ''
   return (
     <div class="sheet card">
-      {!readOnly && showPayer && (
-        <div class="payer-bar" role="group" aria-label="낸 사람">
-          <span>낸 사람</span>
-          {trip.members.map(p => (
-            <button type="button" class={payer === p.id ? 'chip on' : 'chip'} aria-pressed={payer === p.id} onClick={() => setPayer(p.id)}>{p.name}</button>
-          ))}
-        </div>
-      )}
-      <div class="table-scroll">
+      <p class="hero-total"><span>함께 쓴 돈</span><strong>{num(m.total.paid)}<small>원</small></strong></p>
+      <div class="table-scroll" ref={scroller}>
         <table class={simple ? 'sheet-table simple' : 'sheet-table'}
           style={{ minWidth: `${widths.total}px`, ...(readOnly && widths.fixed ? { width: `${widths.total}px` } : {}) }}>
           <colgroup>
@@ -475,17 +577,17 @@ export function SheetView(props: {
           <thead>
             <tr>
               {!simple && th('at', '일시')}
-              {th('place', '장소', 'c-place')}
+              {th('place', '항목', 'c-place')}
               {!simple && th('category', '분류')}
               {th('amount', '금액', 'num')}
-              {trip.members.map(p => th(`m:${p.id}`, p.name, 'num member'))}
+              {slots.map((p, i) => th(`m:${p.id}`, slotHead(p, i), 'num member'))}
               {!simple && th('personal', '개인')}
               {!simple && th('memo', '메모')}
               {!readOnly && th('actions', '')}
             </tr>
           </thead>
           <tbody>
-            {entries.map((e, i) => {
+            {body.map(({ e, i }) => {
               const date = e.at.slice(0, 10)
               const head = !simple && date !== lastDay
               lastDay = date
@@ -494,7 +596,7 @@ export function SheetView(props: {
                 <Fragment key={e.id}>
                   {head && (
                     <tr class="day-row">
-                      <td colSpan={lead + 1 + trip.members.length + tail}>{dayNumber(trip, date)}일차 · {date} · {won(dayTotal)}</td>
+                      <td colSpan={lead + 1 + slots.length + tail}>{dayNumber(trip, date)}일차 · {date} · {won(dayTotal)}</td>
                     </tr>
                   )}
                   {renderRow(e, `${i + 1}행`, false)}
@@ -502,8 +604,26 @@ export function SheetView(props: {
               )
             })}
             {!readOnly && renderRow(draft, '새 줄', true)}
+            {simple && moves.length > 0 && (
+              <tr class="move-head">
+                <th scope="row" class="c-place">🚗 이동비</th>
+                {/* 하나뿐이면 바로 아랫줄과 같은 금액이라 적지 않는다 */}
+                <td class="num">{moves.length > 1 && `합계 ${num(moves.reduce((s, { e }) => s + (e.personal ? 0 : e.amount), 0))}`}</td>
+                {slots.length + tail > 0 && <td colSpan={slots.length + tail} />}
+              </tr>
+            )}
+            {simple && moves.map(({ e, i }) => renderRow(e, `${i + 1}행`, false))}
           </tbody>
-          {entries.length > 0 && (
+          {entries.length > 0 && trip.members.length === 0 && (
+            <tfoot>
+              <tr class="share">
+                <th scope="row" class="c-place" colSpan={lead}>합계</th>
+                <td class="num">{num(m.total.paid)}</td>
+                {slots.length + tail > 0 && <td colSpan={slots.length + tail} />}
+              </tr>
+            </tfoot>
+          )}
+          {entries.length > 0 && trip.members.length > 0 && (
             <tfoot>
               {!simple && CATEGORIES.filter(c => m.total.byCategory[c] > 0).map(c =>
                 totalRow(`${CATEGORY_ICON[c]} ${CATEGORY_LABEL[c]}`, r => r.byCategory[c], 'cat'))}
@@ -516,20 +636,29 @@ export function SheetView(props: {
         </table>
       </div>
       {error && <p class="sheet-error" role="alert">{error.msg}</p>}
-      {readOnly && showPayer && entries.length > 0 && <small class="muted payer-note"><span class="paid-mark">낸</span> 표시가 돈을 낸 사람이에요</small>}
+      {readOnly && entries.some(oddPayer) && <small class="muted payer-note"><span class="paid-mark">낸</span> 표시가 있으면 그 사람이, 없으면 {trip.members[0]?.name} 님이 냈어요</small>}
       {entries.length > 0 && (
         <div class="send">
           <strong>보낼 돈</strong>
-          {transfers.length === 0
+          {trip.members.length === 0
+            ? <span class="muted">이름을 적으면 정산해 드려요</span>
+            : transfers.length === 0
             ? <span class="muted">정산할 금액이 없습니다</span>
-            : <ul class="transfers">{transfers.map(t => <li>{`${names.get(t.from) ?? '?'} → ${names.get(t.to) ?? '?'} ${won(t.amount)}`}</li>)}</ul>}
+            : <ul class="transfers">{transfers.map(t => (
+              <li style={{ flexGrow: t.amount }}>
+                <span class="who"><Mark index={lookOf(t.from)} />{names.get(t.from) ?? '?'} <span class="arrow">→</span> <Mark index={lookOf(t.to)} />{names.get(t.to) ?? '?'}</span>{' '}
+                <b>{won(t.amount)}</b>
+              </li>
+            ))}</ul>}
         </div>
       )}
       {!readOnly && (
         <div class="sheet-tools">
-          {props.onAddMember && <AddMember onAdd={props.onAddMember} />}
-          {!simple && <button type="button" onClick={() => props.onDetail?.(null, 'expense')}>+ 지출 상세</button>}
-          <button type="button" onClick={() => props.onDetail?.(null, 'move')}>+ 이동 경로</button>
+          {QUICK.map(c => <button type="button" onClick={() => startRow(c)}>+ {CATEGORY_LABEL[c]}</button>)}
+          <span class="tools-gap" aria-hidden="true" />
+          {!simple && <button type="button" onClick={() => props.onDetail?.(null, 'expense')}>{props.unfinished?.expense ? '지출 상세 이어 쓰기' : '+ 지출 상세'}</button>}
+          <button type="button" onClick={() => props.onDetail?.(null, 'move')}>{props.unfinished?.move ? '이동 경로 이어 쓰기' : '+ 이동 경로'}</button>
+          {props.onMembers && <button type="button" onClick={() => { grew.current = true; props.onMembers!([...slots, blankMember()]) }}>+ 사람</button>}
         </div>
       )}
     </div>

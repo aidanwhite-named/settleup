@@ -4,7 +4,8 @@ import { hasMapData } from '../map/layout'
 import { loadShared } from '../share/client'
 import type { Snapshot } from '../share/snapshot'
 import { MapView } from './MapView'
-import { ReceiptGallery } from './ReceiptGallery'
+import { PhotoAlbum } from './PhotoAlbum'
+import { Emblem } from './people'
 import { SheetView } from './SheetView'
 
 export function SharePage(props: { id: string }) {
@@ -24,12 +25,11 @@ export function SharePage(props: { id: string }) {
 
   return (
     <main class="page full">
-      <header class="top"><h1>{trip.name} 정산</h1></header>
-      <p class="muted">{period} · {snap.publishedAt.slice(0, 10)} 기준</p>
+      <header class="top"><Emblem /><div class="title"><h1>{trip.name} 정산</h1><small>{period} · {snap.publishedAt.slice(0, 10)} 기준</small></div></header>
       <div class={hasMapData(snap.entries) ? 'desk with-map' : 'desk'}>
         <div class="desk-main">
           <SheetView trip={trip} entries={snap.entries} readOnly />
-          <ReceiptGallery entries={snap.entries} photoUrl={photoUrl} />
+          <PhotoAlbum entries={snap.entries} photos={trip.photos} photoUrl={photoUrl} />
         </div>
         <MapView trip={trip} entries={snap.entries} photoUrl={photoUrl} />
       </div>

@@ -1,4 +1,4 @@
-import { applyCell, toggleMember, newDraft, draftReady } from '../../src/sheet/edit'
+import { applyCell, toggleMember, newDraft, draftReady, dropMember } from '../../src/sheet/edit'
 import { trip } from '../ui/fixtures'
 import { entry } from '../settle/helpers'
 
@@ -66,7 +66,7 @@ test('newDraft follows the previous row, draftReady needs a place or an amount',
   const prev = entry({ at: '2027-01-11T15:00', payerId: 'b' })
   const d = newDraft(trip, prev)
   expect(d.at).toBe('2027-01-11T15:00')
-  expect(d.payerId).toBe('b')
+  expect(d.payerId).toBe('a')
   expect(d.participantIds).toEqual(['a', 'b', 'c'])
   expect(d.category).toBe('meal')
   expect(d.id).not.toBe(prev.id)
@@ -75,4 +75,10 @@ test('newDraft follows the previous row, draftReady needs a place or an amount',
   expect(draftReady({ ...d, place: { name: '카페' } }, trip)).toBe(true)
   expect(newDraft(trip).at).toBe('2027-01-10T12:00')
   expect(newDraft(trip).payerId).toBe('a')
+})
+
+test('a person who paid for one of the cars cannot be dropped', () => {
+  const move = { from: { name: 'x' }, to: { name: 'y' }, waypoints: [], include: { toll: true, fuel: true }, drivers: ['a', 'b'] }
+  expect(dropMember({ ...base, move }, 'b')).toBeNull()
+  expect(dropMember({ ...base, move }, 'c')?.participantIds).toEqual(['a', 'b'])
 })

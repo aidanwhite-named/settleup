@@ -1,4 +1,4 @@
-import { buildMapModel } from '../../src/map/layout'
+import { buildMapModel, entryTitle } from '../../src/map/layout'
 import { trip } from '../ui/fixtures'
 import { entry } from '../settle/helpers'
 
@@ -35,4 +35,12 @@ test('a move with a path draws a solid line instead of a dashed one', () => {
   expect(m.lines[0]).toMatchObject({ dashed: false, day: 1 })
   expect(m.lines[0].points).toHaveLength(3)
   expect(m.timeline.find(t => t.entryId === 'mv')).toMatchObject({ order: null, isMove: true, title: 'A → B' })
+})
+
+test('move titles list every destination, the way back and the cars', () => {
+  const move = { from: A, to: C, waypoints: [B], include: { toll: true, fuel: true } }
+  const title = (m: object) => entryTitle(entry({ move: { ...move, ...m } }))
+  expect(title({})).toBe('A → B → C')
+  expect(title({ roundTrip: true, drivers: ['a', 'b'] })).toBe('A → B → C → A · 2대')
+  expect(title({ roundTrip: true, waypoints: [] })).toBe('A → C → A')
 })

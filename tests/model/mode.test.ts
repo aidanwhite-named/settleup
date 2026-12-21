@@ -1,4 +1,4 @@
-import { CATEGORY_LABEL, CATEGORIES, compareEntries, newDayTrip, shiftDay, tripMode } from '../../src/model/types'
+import { CATEGORY_LABEL, CATEGORIES, compareEntries, newDayTrip, shiftDay, trimMembers, tripMode } from '../../src/model/types'
 import { entry } from '../settle/helpers'
 
 test('day trips are simple, overnight trips detail, an explicit choice wins', () => {
@@ -19,6 +19,14 @@ test('changing a day trip date moves that day only', () => {
 })
 
 test('ready-made day trip and category names', () => {
-  expect(newDayTrip('2026-12-21')).toMatchObject({ name: '12/21 나들이', startDate: '2026-12-21', endDate: '2026-12-21', members: [{ name: '나' }] })
+  expect(newDayTrip('2026-12-21')).toMatchObject({ name: '12/21 나들이', startDate: '2026-12-21', endDate: '2026-12-21', members: Array(6).fill({ name: '' }) })
   expect(CATEGORIES.map(c => CATEGORY_LABEL[c])).toEqual(['식사', '숙소', '비행기', '이동', '입장료', '기타'])
+})
+
+test('leftover blank slots are trimmed to six, names are never dropped', () => {
+  const m = (...names: string[]) => names.map((name, i) => ({ id: String(i), name }))
+  expect(trimMembers(m('민수', '', '', '', '', '', '', '', '', '', '')).map(x => x.name)).toEqual(['민수', '', '', '', '', ''])
+  expect(trimMembers(m('a', 'b', '', 'c', 'd', 'e', 'f', '')).map(x => x.name)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
+  expect(trimMembers(m('a', 'b', 'c', 'd', 'e', 'f', 'g'))).toHaveLength(7)
+  expect(trimMembers(m('a', ''))).toHaveLength(2)
 })

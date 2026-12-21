@@ -21,7 +21,7 @@ test('home makes one day trip when empty, then reopens the last opened trip', as
 })
 
 test('switching modes keeps the data, and a new day trip date moves its expenses', async () => {
-  const t = newTrip('나들이', '2027-01-10', '2027-01-10', ['나'])
+  const t = newTrip('나들이', '2027-01-10', '2027-01-10', ['민수'])
   await saveTrip(t)
   const saved = entry({ id: 'e1', tripId: t.id, amount: 5000, payerId: t.members[0].id, participantIds: [t.members[0].id], memo: '메모', category: 'ticket' })
   await saveEntry(saved)
@@ -39,4 +39,16 @@ test('switching modes keeps the data, and a new day trip date moves its expenses
   await waitFor(() => expect(go).toHaveBeenCalled())
   expect((await listEntries(t.id))[0].at).toBe('2027-01-08T12:00')
   expect((await getTrip(t.id))!.startDate).toBe('2027-01-08')
+})
+
+test('names typed one after another are all kept, and an unused old default trip gets blank slots', async () => {
+  const t = newTrip('나들이', '2027-02-10', '2027-02-10', ['나'])
+  await saveTrip(t)
+  render(<TripDetail tripId={t.id} go={() => {}} />)
+  fireEvent.click(await screen.findByRole('button', { name: '1번 이름 칸' }))
+  for (const name of ['민수', '지연']) {
+    fireEvent.input(screen.getByLabelText('이름 입력'), { target: { value: name } })
+    fireEvent.keyDown(screen.getByLabelText('이름 입력'), { key: 'Tab' })
+  }
+  await waitFor(async () => expect((await getTrip(t.id))!.members.map(m => m.name)).toEqual(['민수', '지연', '', '', '', '']))
 })

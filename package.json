@@ -10,8 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/hahmlet": "^5.3.1",
     "idb": "^8.0.4",
-    "preact": "^11.3.0"
+    "preact": "^11.3.0",
+    "wanted-sans": "^1.0.3"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",

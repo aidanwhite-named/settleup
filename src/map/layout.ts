@@ -1,6 +1,6 @@
 import { compareEntries, hasCoords, type Entry, type Place, type Trip } from '../model/types'
 
-export const DAY_COLORS = ['#2f6fed', '#e8590c', '#2b8a3e', '#ae3ec9', '#d6336c', '#0c8599', '#795548']
+export const DAY_COLORS = ['#6574BE', '#C4704F', '#4E8F76', '#A0658F', '#A3803A', '#4B8CA6', '#857464']
 
 export interface MapMarker { entryId: string; order: number; lat: number; lng: number; day: number; color: string }
 export interface MapLine { day: number; color: string; dashed: boolean; points: [number, number][]; entryId?: string }
@@ -14,7 +14,11 @@ export function dayNumber(trip: Trip, at: string): number {
 export const dayColor = (day: number) => DAY_COLORS[(Math.max(1, day) - 1) % DAY_COLORS.length]
 
 export function entryTitle(e: Entry): string {
-  return e.move ? `${e.move.from.name || '?'} → ${e.move.to.name || '?'}` : e.place.name
+  if (!e.move) return e.place.name
+  const { from, to, waypoints, roundTrip, drivers } = e.move
+  // 돌아오는 길까지 계산했으면 출발지 이름으로 끝난다
+  const route = [from, ...waypoints, to, ...(roundTrip ? [from] : [])].map(p => p.name || '?').join(' → ')
+  return route + (drivers && drivers.length > 1 ? ` · ${drivers.length}대` : '')
 }
 
 /** 지도에 그릴 위치가 하나라도 있는지 */
@@ -45,7 +49,7 @@ export function buildMapModel(trip: Trip, entries: Entry[]) {
         lines.push({ day, color, dashed: false, points: m.path, entryId: e.id })
         movedSince = true
       } else {
-        const stops = [m.from, ...m.waypoints, m.to].filter(hasCoords)
+        const stops = [m.from, ...m.waypoints, m.to, ...(m.roundTrip ? [m.from] : [])].filter(hasCoords)
         if (stops.length >= 2) {
           lines.push({ day, color, dashed: true, points: stops.map(pt), entryId: e.id })
           movedSince = true

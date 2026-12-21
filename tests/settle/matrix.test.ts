@@ -34,3 +34,12 @@ test('personal spend shows up only in the personal column', () => {
   expect(c.byCategory.etc).toBe(0)
   expect(m.total.personal).toBe(7000)
 })
+
+test('with two cars each driver paid for one car', () => {
+  const move = { from: { name: 'x' }, to: { name: 'y' }, waypoints: [], include: { toll: true, fuel: true }, drivers: ['a', 'b'] }
+  const m = settlementMatrix(members, [entry({ amount: 30000, payerId: 'a', participantIds: ['a', 'b', 'c'], move })])
+  expect(m.rows.map(r => [r.paid, r.share, r.balance])).toEqual([[15000, 10000, 5000], [15000, 10000, 5000], [0, 10000, -10000]])
+  const same = settlementMatrix(members, [entry({ amount: 30001, payerId: 'a', participantIds: ['a', 'b', 'c'], move: { ...move, drivers: ['a', 'a'] } })])
+  expect(same.rows[0].paid).toBe(30001)
+  expect(same.total.paid).toBe(30001)
+})

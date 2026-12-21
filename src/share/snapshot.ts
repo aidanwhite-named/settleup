@@ -20,11 +20,9 @@ export async function buildSnapshot(
   const { share: _s, lastBackupAt: _l, ...publicTrip } = trip
   const entries = await listEntries(tripId)
   const photos: Record<string, string> = {}
-  for (const e of entries) {
-    for (const id of e.photoIds) {
-      const b = await getPhoto(id)
-      if (b) photos[id] = await blobToDataUrl(await shrink(b))
-    }
+  for (const id of [...entries.flatMap(e => e.photoIds), ...(trip.photos ?? []).map(p => p.id)]) {
+    const b = await getPhoto(id)
+    if (b) photos[id] = await blobToDataUrl(await shrink(b))
   }
   return { version: 1, trip: publicTrip, entries, photos, publishedAt: new Date().toISOString() }
 }

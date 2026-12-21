@@ -3,8 +3,8 @@ import { useRef, useState } from 'preact/hooks'
 const KEY = 'settleup:colWidths'
 const MIN = 40
 
-const WIDE: Record<string, number> = { at: 100, place: 140, category: 88, amount: 84, member: 78, personal: 44, memo: 120, actions: 64 }
-const NARROW: Record<string, number> = { at: 88, place: 92, category: 78, amount: 64, member: 60, personal: 40, memo: 90, actions: 50 }
+const WIDE: Record<string, number> = { at: 118, place: 140, category: 88, amount: 84, member: 80, personal: 44, memo: 120, actions: 64 }
+const NARROW: Record<string, number> = { at: 104, place: 92, category: 78, amount: 80, member: 78, personal: 40, memo: 90, actions: 50 }
 
 type Widths = Record<string, number>
 

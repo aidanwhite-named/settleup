@@ -1,9 +1,11 @@
+import type { ComponentProps } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { CATEGORIES, CATEGORY_LABEL, hasCoords, newId, type Category, type Entry, type Item, type Place, type Trip } from '../model/types'
 import { parseAmount, readAmount, validateEntry, won } from '../model/validate'
 import { searchPlaces } from '../map/kakao'
-import { resizeImage } from '../photo/resize'
-import { getPhoto, savePhoto } from '../store/db'
+import { addPhotos, photoFailText } from '../photo/add'
+import { useDraftStart, useKeepDraft } from './draft'
+import { getPhoto } from '../store/db'
 import { ParticipantChecks, PayerSelect } from './PeoplePicker'
 
 interface DraftItem { id: string; name: string; amountText: string; participantIds: string[] }
@@ -19,9 +21,17 @@ export function PlaceSearch(props: {
   value: Place
   onChange(p: Place): void
   search: (q: string) => Promise<Place[]>
+  /** 이동 경로처럼 한 줄로 이어 쓸 때 앞에 붙는 짧은 이름 */
+  tag?: string
+  onRemove?(): void
+  /** 끌어서 순서를 바꾸는 손잡이. 있으면 tag가 손잡이가 된다 */
+  grip?: ComponentProps<'button'>
+  dragging?: boolean
 }) {
   const [results, setResults] = useState<Place[]>([])
   const [msg, setMsg] = useState('')
+  // 이름을 고치거나 순서가 바뀌면 앞서 찾은 결과는 이 칸의 것이 아니다
+  useEffect(() => { setResults([]); setMsg('') }, [props.value])
   const run = async () => {
     setMsg('')
     setResults([])
@@ -34,20 +44,34 @@ export function PlaceSearch(props: {
     }
   }
   return (
-    <div class="field">
-      <div class="row">
-        <label class="grow">
-          {props.label}
+    <div class={props.tag ? (props.dragging ? 'stop dragging' : 'stop') : 'field'}>
+      {!props.tag && <span class="label">{props.label}</span>}
+      <div class="place-line">
+        {props.tag && (props.grip
+          ? <button type="button" class="stop-tag grip" aria-label={`${props.label} 순서 바꾸기`} title="끌어서 순서 바꾸기" {...props.grip}>
+              {props.tag}
+              <svg viewBox="0 0 8 14" width="8" height="14" fill="currentColor" aria-hidden="true">{[2, 7, 12].map(y => <><circle cx="1.6" cy={y} r="1.2" /><circle cx="6.4" cy={y} r="1.2" /></>)}</svg>
+            </button>
+          : <span class="stop-tag">{props.tag}</span>)}
+        <div class="place-input">
           <input
+            aria-label={props.label}
+            placeholder="장소 이름"
             value={props.value.name}
             onInput={e => props.onChange({ name: (e.target as HTMLInputElement).value })}
+            onKeyDown={e => {
+              if (e.key !== 'Enter' || e.isComposing) return
+              e.preventDefault() // 양식이 저장되며 창이 닫히지 않게, 엔터는 위치 검색으로 쓴다
+              if (props.value.name.trim()) run()
+            }}
           />
-        </label>
-        <button type="button" aria-label={`${props.label} 검색`} onClick={run} disabled={!props.value.name.trim()}>
-          🔍
-        </button>
+          <button type="button" class="ghost" aria-label={`${props.label} 검색`} title="위치 검색" onClick={run} disabled={!props.value.name.trim()}>
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="M12.8 12.8 17 17" /></svg>
+          </button>
+        </div>
+        {props.onRemove && <button type="button" class="ghost remove-stop" aria-label={`${props.label} 빼기`} title="빼기" onClick={props.onRemove}>✕</button>}
       </div>
-      {hasCoords(props.value) && <small class="muted">📍 {props.value.address ?? '위치 지정됨'}</small>}
+      {hasCoords(props.value) && <small class="muted place-note">{props.value.address || '위치 지정됨'}</small>}
       {msg && <small class="warn">{msg}</small>}
       {results.length > 0 && (
         <ul class="results">
@@ -66,6 +90,7 @@ export function PlaceSearch(props: {
 
 export function PhotoField(props: { value: string[]; onChange(ids: string[]): void }) {
   const [urls, setUrls] = useState<Record<string, string>>({})
+  const [msg, setMsg] = useState('')
   useEffect(() => {
     let alive = true
     const made: string[] = []
@@ -81,16 +106,17 @@ export function PhotoField(props: { value: string[]; onChange(ids: string[]): vo
   }, [props.value.join(',')])
   const add = async (files: FileList | null) => {
     if (!files) return
-    const ids = [...props.value]
-    for (const f of Array.from(files)) ids.push(await savePhoto(await resizeImage(f, 1600)))
-    props.onChange(ids)
+    const { ids, failed } = await addPhotos(files)
+    setMsg(failed ? photoFailText(failed) : '')
+    props.onChange([...props.value, ...ids])
   }
   return (
     <div class="field">
-      <label>
-        사진(영수증·입장권)
+      <label class="chip add-photo">
+        + 영수증 사진
         <input type="file" accept="image/*" multiple onChange={e => add((e.target as HTMLInputElement).files)} />
       </label>
+      {msg && <small class="warn" role="alert">{msg}</small>}
       <div class="thumbs">
         {props.value.map(id => (
           <span class="thumb">
@@ -109,6 +135,10 @@ export function EntryForm(props: {
   onSave(e: Entry): void
   onCancel(): void
   onDelete?(): void
+  /** 쓰던 내용을 보관할 이름. 없으면 보관하지 않는다 */
+  draft?: string
+  /** 쓰던 내용을 버리고 처음 상태로 다시 연다 */
+  onReset?(): void
   /** 간단 모드: 일시·분류·개인·메모 칸을 숨긴다 */
   simple?: boolean
   /** 새 기록의 기본 일시 */
@@ -117,20 +147,33 @@ export function EntryForm(props: {
 }) {
   const { trip, initial } = props
   const allIds = trip.members.map(m => m.id)
-  const [at, setAt] = useState(initial?.at ?? props.at ?? defaultAt(trip))
-  const [place, setPlace] = useState<Place>(initial?.place ?? { name: '' })
-  const [category, setCategory] = useState<Category>(initial?.category ?? (props.simple ? 'etc' : 'meal'))
-  const [amountText, setAmountText] = useState(initial?.amount ? String(initial.amount) : '')
-  const [payerId, setPayerId] = useState(initial?.payerId ?? allIds[0] ?? '')
-  // 개인 비용으로 저장된 지출은 participantIds가 [낸 사람]뿐이라, 개인 해제 시 전원으로 돌아가도록 전원으로 시작
-  const [participantIds, setParticipantIds] = useState(initial && !initial.personal ? initial.participantIds : allIds)
-  const [personal, setPersonal] = useState(initial?.personal ?? false)
-  const [memo, setMemo] = useState(initial?.memo ?? '')
-  const [photoIds, setPhotoIds] = useState(initial?.photoIds ?? [])
-  const [items, setItems] = useState<DraftItem[]>(
-    (initial?.items ?? []).map(i => ({ ...i, amountText: String(i.amount) })),
-  )
-  const [showItems, setShowItems] = useState((initial?.items.length ?? 0) > 0)
+  const { init, start, restored } = useDraftStart(props.draft, {
+    at: initial?.at ?? props.at ?? defaultAt(trip),
+    place: initial?.place ?? { name: '' } as Place,
+    category: (initial?.category ?? (props.simple ? 'etc' : 'meal')) as Category,
+    amountText: initial?.amount ? String(initial.amount) : '',
+    payerId: initial?.payerId ?? allIds[0] ?? '',
+    // 개인 비용으로 저장된 지출은 participantIds가 [낸 사람]뿐이라, 개인 해제 시 전원으로 돌아가도록 전원으로 시작
+    participantIds: initial && !initial.personal ? initial.participantIds : allIds,
+    personal: initial?.personal ?? false,
+    memo: initial?.memo ?? '',
+    photoIds: initial?.photoIds ?? [],
+    items: (initial?.items ?? []).map(i => ({ ...i, amountText: String(i.amount) })) as DraftItem[],
+  })
+  // 쓰는 사이 설정에서 지운 사람은 빼고 이어 쓴다
+  const present = (ids: string[]) => restored ? ids.filter(id => allIds.includes(id)) : ids
+  const [at, setAt] = useState(start.at)
+  const [place, setPlace] = useState(start.place)
+  const [category, setCategory] = useState(start.category)
+  const [amountText, setAmountText] = useState(start.amountText)
+  const [payerId, setPayerId] = useState(restored && !allIds.includes(start.payerId) ? allIds[0] ?? '' : start.payerId)
+  const [participantIds, setParticipantIds] = useState(() => present(start.participantIds))
+  const [personal, setPersonal] = useState(start.personal)
+  const [memo, setMemo] = useState(start.memo)
+  const [photoIds, setPhotoIds] = useState(start.photoIds)
+  const [items, setItems] = useState(() => start.items.map(i => ({ ...i, participantIds: present(i.participantIds) })))
+  const [showItems, setShowItems] = useState(start.items.length > 0)
+  const dirty = useKeepDraft(props.draft, init, { at, place, category, amountText, payerId, participantIds, personal, memo, photoIds, items })
   const [errors, setErrors] = useState<string[]>([])
 
   const amount = parseAmount(amountText) ?? 0
@@ -154,7 +197,7 @@ export function EntryForm(props: {
       category,
       amount,
       payerId,
-      participantIds: personal ? [payerId] : participantIds,
+      participantIds: personal ? [payerId].filter(Boolean) : participantIds,
       personal,
       memo,
       photoIds,
@@ -171,6 +214,7 @@ export function EntryForm(props: {
   return (
     <form class="card form" onSubmit={save}>
       <h2>{initial ? '지출 수정' : '지출 추가'}</h2>
+      {restored && dirty && <small class="muted">저장하지 않은 내용을 이어서 쓰고 있어요</small>}
       {!props.simple && <label class="field">
         일시
         <input type="datetime-local" value={at} onInput={e => setAt((e.target as HTMLInputElement).value)} />
@@ -187,11 +231,13 @@ export function EntryForm(props: {
           ))}
         </div>
       </div>}
-      <label class="field">
-        금액
-        <input inputMode="numeric" value={amountText} onInput={e => setAmountText((e.target as HTMLInputElement).value)} placeholder="0" />
-      </label>
-      <PayerSelect trip={trip} value={payerId} onChange={setPayerId} />
+      <div class="pair">
+        <label class="field">
+          금액
+          <input class="money" inputMode="numeric" value={amountText} onInput={e => setAmountText((e.target as HTMLInputElement).value)} placeholder="0" />
+        </label>
+        <PayerSelect trip={trip} value={payerId} onChange={setPayerId} />
+      </div>
       {(!props.simple || personal) && <label class="chip">
         <input type="checkbox" checked={personal} onChange={() => setPersonal(!personal)} />
         개인 비용 (정산에서 제외)
@@ -222,9 +268,10 @@ export function EntryForm(props: {
         <input value={memo} onInput={e => setMemo((e.target as HTMLInputElement).value)} />
       </label>}
       {errors.length > 0 && <ul class="errors">{errors.map(e => <li>{e}</li>)}</ul>}
-      <div class="row end">
+      <div class="row end form-foot">
         {props.onDelete && <button type="button" class="danger" onClick={() => { if (confirm('이 기록을 삭제할까요?')) props.onDelete!() }}>삭제</button>}
-        <button type="button" onClick={props.onCancel}>취소</button>
+        {dirty && props.onReset && <button type="button" class="ghost" onClick={props.onReset}>{initial ? '되돌리기' : '비우기'}</button>}
+        <button type="button" onClick={props.onCancel}>{props.draft ? '닫기' : '취소'}</button>
         <button type="submit" class="primary">저장</button>
       </div>
     </form>

@@ -1,5 +1,5 @@
 import { CATEGORIES, type Category, type Entry, type Member } from '../model/types'
-import { entryShares } from './split'
+import { entryPayments, entryShares } from './split'
 
 export interface PersonSummary {
   memberId: string
@@ -31,7 +31,7 @@ export function summarize(members: Member[], entries: Entry[]) {
     }
     total += e.amount
     byCategory[e.category] += e.amount
-    get(e.payerId).paid += e.amount
+    for (const [id, v] of Object.entries(entryPayments(e))) get(id).paid += v
     for (const [id, v] of Object.entries(entryShares(e))) get(id).share += v
   }
   const people = [...map.values()].map(p => ({ ...p, balance: p.paid - p.share }))

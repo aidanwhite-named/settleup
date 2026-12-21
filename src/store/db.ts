@@ -1,20 +1,9 @@
-import { openDB, type IDBPDatabase } from 'idb'
 import { compareEntries, newId, type Entry, type Trip } from '../model/types'
+import { backend } from './backend'
 
-interface PhotoRecord { id: string; type: string; buf: ArrayBuffer }
-
-let dbp: Promise<IDBPDatabase> | null = null
-function db() {
-  dbp ??= openDB('settleup', 1, {
-    upgrade(d) {
-      d.createObjectStore('trips', { keyPath: 'id' })
-      const entries = d.createObjectStore('entries', { keyPath: 'id' })
-      entries.createIndex('byTrip', 'tripId')
-      d.createObjectStore('photos', { keyPath: 'id' })
-    },
-  })
-  return dbp
-}
+/** 이 기기에서 기록을 고쳤다는 알림 */
+export const CHANGED = 'settleup:changed'
+const changed = () => { dispatchEvent(new Event(CHANGED)) }
 
 export function blobToArrayBuffer(b: Blob): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -26,51 +15,55 @@ export function blobToArrayBuffer(b: Blob): Promise<ArrayBuffer> {
 }
 
 export async function listTrips(): Promise<Trip[]> {
-  const all = (await (await db()).getAll('trips')) as Trip[]
+  const all = await (await backend()).trips()
   return all.sort((a, b) => b.startDate.localeCompare(a.startDate))
 }
 export async function getTrip(id: string): Promise<Trip | undefined> {
-  return (await db()).get('trips', id)
+  return (await backend()).get<Trip>('trips', id)
 }
 export async function saveTrip(t: Trip): Promise<void> {
-  await (await db()).put('trips', t)
+  await (await backend()).put('trips', t)
+  changed()
 }
 export async function deleteTrip(id: string): Promise<void> {
   const entries = await listEntries(id)
   for (const e of entries) await deleteEntry(e.id)
-  await (await db()).delete('trips', id)
+  for (const p of (await getTrip(id))?.photos ?? []) await deletePhoto(p.id)
+  await (await backend()).remove('trips', id)
+  changed()
 }
 
 export async function listEntries(tripId: string): Promise<Entry[]> {
-  const all = (await (await db()).getAllFromIndex('entries', 'byTrip', tripId)) as Entry[]
+  const all = await (await backend()).entries(tripId)
   return all.sort(compareEntries)
 }
 export async function getEntry(id: string): Promise<Entry | undefined> {
-  return (await db()).get('entries', id)
+  return (await backend()).get<Entry>('entries', id)
 }
 export async function saveEntry(e: Entry): Promise<void> {
-  await (await db()).put('entries', e)
+  await (await backend()).put('entries', e)
+  changed()
 }
 export async function deleteEntry(id: string): Promise<void> {
-  const d = await db()
-  const e = (await d.get('entries', id)) as Entry | undefined
+  const d = await backend()
+  const e = await d.get<Entry>('entries', id)
   if (!e) return
-  for (const pid of e.photoIds) await d.delete('photos', pid)
-  await d.delete('entries', id)
+  for (const pid of e.photoIds) await d.remove('photos', pid)
+  await d.remove('entries', id)
+  changed()
 }
 
 export async function savePhoto(blob: Blob): Promise<string> {
   const id = newId()
-  const rec: PhotoRecord = { id, type: blob.type || 'image/jpeg', buf: await blobToArrayBuffer(blob) }
-  await (await db()).put('photos', rec)
+  await (await backend()).putPhoto({ id, type: blob.type || 'image/jpeg', buf: await blobToArrayBuffer(blob) })
   return id
 }
 export async function getPhoto(id: string): Promise<Blob | undefined> {
-  const rec = (await (await db()).get('photos', id)) as PhotoRecord | undefined
+  const rec = await (await backend()).getPhoto(id)
   return rec ? new Blob([rec.buf], { type: rec.type }) : undefined
 }
 export async function deletePhoto(id: string): Promise<void> {
-  await (await db()).delete('photos', id)
+  await (await backend()).remove('photos', id)
 }
 
 export async function requestPersistence(): Promise<boolean> {

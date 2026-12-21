@@ -33,7 +33,7 @@ export function applyCell(e: Entry, col: SheetCol, raw: string, trip: Trip): { e
     }
     case 'personal':
       next = raw === 'true'
-        ? { ...e, personal: true, participantIds: [e.payerId], items: [] }
+        ? { ...e, personal: true, participantIds: [e.payerId].filter(Boolean), items: [] }
         : { ...e, personal: false, participantIds: allIds(trip) }
       break
     case 'memo':
@@ -54,6 +54,20 @@ export function toggleMember(e: Entry, memberId: string, trip: Trip): { entry: E
   return { entry: errors.length ? e : next, errors, needsDetail: false }
 }
 
+/** 지출에서 한 사람을 뺀다. 그 사람이 냈거나 혼자 쓴 지출이면 뺄 수 없어 null. */
+export function dropMember(e: Entry, memberId: string): Entry | null {
+  if (e.payerId === memberId || e.move?.drivers?.includes(memberId)) return null
+  const without = (ids: string[]) => ids.filter(id => id !== memberId)
+  const next = {
+    ...e,
+    participantIds: without(e.participantIds),
+    items: e.items.map(i => ({ ...i, participantIds: without(i.participantIds) })),
+  }
+  const emptied = (before: string[], after: string[]) => before.length > 0 && after.length === 0
+  if (emptied(e.participantIds, next.participantIds) || e.items.some((i, n) => emptied(i.participantIds, next.items[n].participantIds))) return null
+  return next
+}
+
 export function newDraft(trip: Trip, prev?: Entry, category: Category = 'meal'): Entry {
   return {
     id: newId(),
@@ -62,7 +76,7 @@ export function newDraft(trip: Trip, prev?: Entry, category: Category = 'meal'):
     place: { name: '' },
     category,
     amount: 0,
-    payerId: prev?.payerId ?? trip.members[0]?.id ?? '',
+    payerId: trip.members[0]?.id ?? '',
     participantIds: allIds(trip),
     personal: false,
     memo: '',

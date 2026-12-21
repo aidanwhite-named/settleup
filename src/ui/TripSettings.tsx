@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { newId, type Entry, type Member, type Trip } from '../model/types'
+import { blankMember, type Entry, type Member, type Trip } from '../model/types'
 import { memberUsage, parseAmount } from '../model/validate'
 
 export function TripSettings(props: { trip: Trip; entries: Entry[]; onSave(t: Trip): void; onDeleteTrip(): void; onCancel?(): void }) {
@@ -8,30 +8,22 @@ export function TripSettings(props: { trip: Trip; entries: Entry[]; onSave(t: Tr
   const [startDate, setStart] = useState(trip.startDate)
   const [endDate, setEnd] = useState(trip.endDate)
   const [members, setMembers] = useState<Member[]>(trip.members)
-  const [newName, setNewName] = useState('')
   const [fuelText, setFuelText] = useState(String(trip.fuelPricePerL))
   const [kmText, setKmText] = useState(String(trip.kmPerL))
   const [msg, setMsg] = useState('')
 
   const remove = (m: Member) => {
     const n = memberUsage(m.id, props.entries)
-    if (n > 0) return setMsg(`${n}건의 지출에 포함되어 있어 삭제할 수 없습니다`)
+    if (n > 0) return setMsg(`${n}건의 지출에 포함되어 있습니다. 표에서 이름을 누르고 '빼기'를 쓰세요`)
     setMsg('')
     setMembers(members.filter(x => x.id !== m.id))
-  }
-  const add = () => {
-    const n = newName.trim()
-    if (!n) return
-    setMembers([...members, { id: newId(), name: n }])
-    setNewName('')
   }
   const save = (ev: Event) => {
     ev.preventDefault()
     const fuel = parseAmount(fuelText)
     const km = Number(kmText)
     if (!name.trim()) return setMsg('여행 이름을 입력하세요')
-    if (members.length === 0) return setMsg('일행을 한 명 이상 추가하세요')
-    if (members.some(m => !m.name.trim())) return setMsg('일행 이름을 입력하세요')
+    if (members.some(m => !m.name.trim() && memberUsage(m.id, props.entries) > 0)) return setMsg('지출에 포함된 사람의 이름은 비울 수 없습니다')
     if (endDate < startDate) return setMsg('끝나는 날이 시작일보다 빠릅니다')
     if (!fuel || !(km > 0)) return setMsg('유가와 연비를 올바르게 입력하세요')
     props.onSave({ ...trip, name: name.trim(), startDate, endDate, members: members.map(m => ({ ...m, name: m.name.trim() })), fuelPricePerL: fuel, kmPerL: km })
@@ -48,18 +40,16 @@ export function TripSettings(props: { trip: Trip; entries: Entry[]; onSave(t: Tr
       <fieldset class="field">
         <legend>일행</legend>
         <ul class="members">
-          {members.map(m => (
+          {members.map((m, i) => (
             <li key={m.id}>
-              <input aria-label={`${m.name} 이름`} value={m.name}
+              <input aria-label={`${m.name || `${i + 1}번 칸`} 이름`} placeholder="이름" value={m.name}
                 onInput={e => { const v = (e.target as HTMLInputElement).value; setMembers(members.map(x => (x.id === m.id ? { ...x, name: v } : x))) }} />
-              <button type="button" aria-label={`${m.name} 삭제`} onClick={() => remove(m)}>삭제</button>
+              <button type="button" aria-label={`${m.name || `${i + 1}번 칸`} 삭제`} onClick={() => remove(m)}>삭제</button>
             </li>
           ))}
         </ul>
         <div class="row">
-          <input aria-label="새 일행 이름" placeholder="이름" value={newName} onInput={e => setNewName((e.target as HTMLInputElement).value)}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-          <button type="button" onClick={add}>일행 추가</button>
+          <button type="button" onClick={() => setMembers([...members, blankMember()])}>+ 사람</button>
         </div>
       </fieldset>
       <div class="row">

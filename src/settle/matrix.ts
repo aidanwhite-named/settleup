@@ -1,5 +1,5 @@
 import { CATEGORIES, type Category, type Entry, type Member } from '../model/types'
-import { entryShares } from './split'
+import { entryPayments, entryShares } from './split'
 
 export interface MatrixRow {
   memberId: string
@@ -31,7 +31,7 @@ export function settlementMatrix(members: Member[], entries: Entry[]) {
       row(e.payerId).personal += e.amount
       continue
     }
-    row(e.payerId).paid += e.amount
+    for (const [id, v] of Object.entries(entryPayments(e))) row(id).paid += v
     for (const [id, v] of Object.entries(entryShares(e))) {
       const r = row(id)
       r.byCategory[e.category] += v

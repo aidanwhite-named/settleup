@@ -1,9 +1,9 @@
 import type { Trip } from '../model/types'
 
-export function PayerSelect(props: { trip: Trip; value: string; onChange(v: string): void }) {
+export function PayerSelect(props: { trip: Trip; value: string; onChange(v: string): void; label?: string }) {
   return (
     <label class="field">
-      낸 사람
+      {props.label ?? '낸 사람'}
       <select value={props.value} onChange={e => props.onChange((e.target as HTMLSelectElement).value)}>
         {props.trip.members.map(m => <option value={m.id}>{m.name}</option>)}
       </select>

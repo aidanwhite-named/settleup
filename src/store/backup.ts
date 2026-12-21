@@ -31,11 +31,9 @@ export async function exportTrip(tripId: string): Promise<BackupFile> {
   if (!trip) throw new Error('여행을 찾을 수 없습니다')
   const entries = await listEntries(tripId)
   const photos: Record<string, string> = {}
-  for (const e of entries) {
-    for (const pid of e.photoIds) {
-      const b = await getPhoto(pid)
-      if (b) photos[pid] = await blobToDataUrl(b)
-    }
+  for (const pid of [...entries.flatMap(e => e.photoIds), ...(trip.photos ?? []).map(p => p.id)]) {
+    const b = await getPhoto(pid)
+    if (b) photos[pid] = await blobToDataUrl(b)
   }
   const stamped = { ...trip, lastBackupAt: new Date().toISOString() }
   await saveTrip(stamped)
@@ -46,9 +44,10 @@ export async function importTrip(file: BackupFile): Promise<string> {
   if (file?.version !== 1 || !file.trip || !Array.isArray(file.entries)) throw new Error('백업 파일 형식이 올바르지 않습니다')
   const tripId = newId()
   const { share: _share, ...rest } = file.trip
-  await saveTrip({ ...rest, id: tripId, name: file.trip.name, lastBackupAt: new Date().toISOString() })
   const photoMap = new Map<string, string>()
   for (const [oldId, url] of Object.entries(file.photos ?? {})) photoMap.set(oldId, await savePhoto(dataUrlToBlob(url)))
+  const own = (rest.photos ?? []).flatMap(p => { const id = photoMap.get(p.id); return id ? [{ ...p, id }] : [] })
+  await saveTrip({ ...rest, id: tripId, name: file.trip.name, lastBackupAt: new Date().toISOString(), ...(rest.photos ? { photos: own } : {}) })
   for (const e of file.entries) {
     await saveEntry({
       ...e,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { CATEGORY_ICON, type Entry, type Trip } from '../model/types'
+import { namedTrip, resolveEntry, CATEGORY_ICON, type Entry, type Trip } from '../model/types'
 import { won } from '../model/validate'
 import { loadKakao } from '../map/kakao'
 import { buildMapModel, dayColor, dayNumber, entryTitle, hasMapData } from '../map/layout'
@@ -16,7 +16,8 @@ export function safePhotoUrl(u: string): string {
 }
 
 function EntryCard(props: { trip: Trip; entry: Entry; photoUrl(id: string): Promise<string> }) {
-  const { entry: e, trip } = props
+  const trip = namedTrip(props.trip)
+  const e = resolveEntry(props.entry, trip)
   const [urls, setUrls] = useState<string[]>([])
   const [big, setBig] = useState<string | null>(null)
   useEffect(() => {
@@ -35,12 +36,13 @@ function EntryCard(props: { trip: Trip; entry: Entry; photoUrl(id: string): Prom
       {e.move?.distanceM !== undefined && (
         <small>
           🚗 {(e.move.distanceM / 1000).toFixed(1)}km
+          {e.move.drivers && e.move.drivers.length > 1 ? ` · 차 ${e.move.drivers.length}대, 한 대에` : ''}
           {e.move.tollFare ? ` · 통행료 ${won(e.move.tollFare)}` : ''}
           {e.move.fuelCost ? ` · 유류비 ${won(e.move.fuelCost)}` : ''}
         </small>
       )}
       <small class="muted">
-        {names.get(e.payerId)} 결제 · {e.personal ? '개인 비용' : e.participantIds.map(id => names.get(id) ?? '?').join(', ')}
+        {names.has(e.payerId) && `${[...new Set(e.move?.drivers ?? [e.payerId])].map(id => names.get(id) ?? '?').join(', ')} 결제 · `}{e.personal ? '개인 비용' : e.participantIds.map(id => names.get(id) ?? '?').join(', ')}
       </small>
       {e.items.length > 0 && (
         <small class="muted">{e.items.map(i => `${i.name} ${won(i.amount)}`).join(' · ')}</small>

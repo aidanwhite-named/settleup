@@ -7,7 +7,7 @@ test('member used by entries cannot be deleted', () => {
   const onSave = vi.fn()
   render(<TripSettings trip={trip} entries={[entry({ payerId: 'a' }), entry({ payerId: 'b' })]} onSave={onSave} onDeleteTrip={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: '민수 삭제' }))
-  expect(screen.getByText('2건의 지출에 포함되어 있어 삭제할 수 없습니다')).toBeTruthy()
+  expect(screen.getByText(/2건의 지출에 포함되어 있습니다/)).toBeTruthy()
   expect(screen.getByDisplayValue('민수')).toBeTruthy()
 })
 
