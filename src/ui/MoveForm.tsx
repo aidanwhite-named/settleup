@@ -133,7 +133,20 @@ export function MoveForm(props: {
     if (errs.length === 0) props.onSave(entry)
   }
 
-  const setWp = (i: number, p: Place) => setWaypoints(waypoints.map((w, j) => (j === i ? p : w)))
+  // 출발·도착·경유지가 바뀌면 이전 경로 결과(경로선·택시비·시간)는 더 이상 맞지 않으므로 버린다
+  const dropRoute = () => {
+    if (!result) return
+    setResult(null)
+    if (include.taxi) {
+      const next = { ...include, taxi: false }
+      setInclude(next)
+      if (!manualAmount) setAmountText(String((next.toll ? toll : 0) + (next.fuel ? fuel : 0)))
+    }
+  }
+  const pickFrom = (p: Place) => { setFrom(p); dropRoute() }
+  const pickTo = (p: Place) => { setTo(p); dropRoute() }
+  const changeWaypoints = (w: Place[]) => { setWaypoints(w); dropRoute() }
+  const setWp = (i: number, p: Place) => changeWaypoints(waypoints.map((w, j) => (j === i ? p : w)))
 
   return (
     <form class="card form" onSubmit={save}>
@@ -142,18 +155,18 @@ export function MoveForm(props: {
         일시
         <input type="datetime-local" value={at} onInput={e => setAt((e.target as HTMLInputElement).value)} />
       </label>
-      <PlaceSearch label="출발지" value={from} onChange={setFrom} search={search} />
-      <PrevSelect label="출발지 선택" places={places} onPick={setFrom} />
+      <PlaceSearch label="출발지" value={from} onChange={pickFrom} search={search} />
+      <PrevSelect label="출발지 선택" places={places} onPick={pickFrom} />
       {waypoints.map((w, i) => (
         <div class="waypoint">
           <PlaceSearch label={`경유지 ${i + 1}`} value={w} onChange={p => setWp(i, p)} search={search} />
           <PrevSelect label={`경유지 ${i + 1} 선택`} places={places} onPick={p => setWp(i, p)} />
-          <button type="button" onClick={() => setWaypoints(waypoints.filter((_, j) => j !== i))}>경유지 빼기</button>
+          <button type="button" onClick={() => changeWaypoints(waypoints.filter((_, j) => j !== i))}>경유지 빼기</button>
         </div>
       ))}
-      <button type="button" disabled={waypoints.length >= 5} onClick={() => setWaypoints([...waypoints, { name: '' }])}>경유지 추가</button>
-      <PlaceSearch label="도착지" value={to} onChange={setTo} search={search} />
-      <PrevSelect label="도착지 선택" places={places} onPick={setTo} />
+      <button type="button" disabled={waypoints.length >= 5} onClick={() => changeWaypoints([...waypoints, { name: '' }])}>경유지 추가</button>
+      <PlaceSearch label="도착지" value={to} onChange={pickTo} search={search} />
+      <PrevSelect label="도착지 선택" places={places} onPick={pickTo} />
 
       <button type="button" class="primary" disabled={busy} onClick={calc}>경로 계산</button>
       {routeMsg && <small class="warn">{routeMsg}</small>}

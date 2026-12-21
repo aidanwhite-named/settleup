@@ -6,20 +6,20 @@ function fakeKV() {
   return { get: async (k: string) => m.get(k) ?? null, put: async (k: string, v: string) => { m.set(k, v) }, delete: async (k: string) => { m.delete(k) } }
 }
 const ID = 'abcdefghijklmnop1234'
-function ctx(method: string, token: string | null, body = '{"version":1}', env = { SHARES: fakeKV() }) {
-  const headers: Record<string, string> = { 'content-type': 'application/json' }
+function ctx(method: string, token: string | null, body = '{"version":1,"trip":{"members":[]},"entries":[],"photos":{}}', env = { SHARES: fakeKV() }) {
+  const headers: Record<string, string> = { 'content-type': 'application/json', origin: 'https://x.test' }
   if (token) headers['x-edit-token'] = token
   return { request: new Request('https://x.test/api/share/' + ID, { method, headers, body: method === 'PUT' ? body : undefined }), env, params: { id: ID } } as any
 }
 
 test('share lifecycle with edit token', async () => {
   const env = { SHARES: fakeKV() }
-  expect((await onRequestPut(ctx('PUT', 'tok', '{"version":1}', env))).status).toBe(201)
-  expect((await onRequestPut(ctx('PUT', 'tok', '{"version":1,"x":2}', env))).status).toBe(200)
-  expect((await onRequestPut(ctx('PUT', 'other', '{"version":1}', env))).status).toBe(403)
+  expect((await onRequestPut(ctx('PUT', 'tok', '{"version":1,"trip":{"members":[]},"entries":[],"photos":{}}', env))).status).toBe(201)
+  expect((await onRequestPut(ctx('PUT', 'tok', '{"version":1,"trip":{"members":[]},"entries":[],"photos":{},"x":2}', env))).status).toBe(200)
+  expect((await onRequestPut(ctx('PUT', 'other', '{"version":1,"trip":{"members":[]},"entries":[],"photos":{}}', env))).status).toBe(403)
   const got = await getData(ctx('GET', null, '', env))
   expect(got.status).toBe(200)
-  expect(await got.json()).toEqual({ version: 1, x: 2 })
+  expect(await got.json()).toMatchObject({ version: 1, x: 2 })
   expect((await onRequestDelete(ctx('DELETE', 'other', '', env))).status).toBe(403)
   expect((await onRequestDelete(ctx('DELETE', 'tok', '', env))).status).toBe(204)
   expect((await getData(ctx('GET', null, '', env))).status).toBe(404)

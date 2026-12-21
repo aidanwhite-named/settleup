@@ -58,3 +58,13 @@ test('search result sets coordinates', async () => {
   fireEvent.click(screen.getByRole('button', { name: '저장' }))
   expect(onSave.mock.calls[0][0].place).toEqual({ name: '해녀의집', address: '제주시', lat: 33.5, lng: 126.9 })
 })
+
+test('turning off personal on a saved personal entry splits among everyone again', () => {
+  const onSave = vi.fn()
+  const initial = { id: 'e', tripId: 't', at: '2027-01-10T12:00', place: { name: '카페' }, category: 'meal' as const, amount: 50000,
+    payerId: 'a', participantIds: ['a'], personal: true, memo: '', photoIds: [], items: [] }
+  render(<EntryForm trip={trip} initial={initial} onSave={onSave} onCancel={() => {}} />)
+  fireEvent.click(screen.getByLabelText('개인 비용 (정산에서 제외)'))
+  fireEvent.click(screen.getByRole('button', { name: '저장' }))
+  expect(onSave.mock.calls[0][0].participantIds).toEqual(['a', 'b', 'c'])
+})

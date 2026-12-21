@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { Entry, Trip } from '../model/types'
-import { deleteEntry, deleteTrip, getTrip, listEntries, saveEntry, saveTrip } from '../store/db'
+import { deleteEntry, getTrip, listEntries, saveEntry, saveTrip } from "../store/db"
+import { removeTrip } from "../store/tripOps"
 import { exportTrip } from '../store/backup'
 import { EntryForm } from './EntryForm'
 import { MoveForm } from './MoveForm'
@@ -50,7 +51,10 @@ export function TripDetail(props: { tripId: string; tab: Tab; go(hash: string): 
     body = (
       <TripSettings trip={trip} entries={entries}
         onSave={async t => { await saveTrip(t); props.go(`#/trip/${trip.id}/entries`); reload() }}
-        onDeleteTrip={async () => { await deleteTrip(trip.id); props.go('#/') }}
+        onDeleteTrip={async () => {
+          try { await removeTrip(trip); props.go("#/") }
+          catch (e) { alert("공유 링크를 먼저 지워야 해서 삭제하지 못했어요. " + (e as Error).message) }
+        }}
         onCancel={() => props.go(`#/trip/${trip.id}/entries`)} />
     )
   } else if (props.tab === 'settle') {

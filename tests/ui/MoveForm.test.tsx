@@ -63,3 +63,15 @@ test('at most five waypoints', () => {
   for (let i = 0; i < 5; i++) fireEvent.click(add)
   expect(add.disabled).toBe(true)
 })
+
+test('changing the destination after a route drops the stale route', async () => {
+  const onSave = setup(vi.fn(async () => ok))
+  fireEvent.click(screen.getByRole('button', { name: '경로 계산' }))
+  await screen.findByText('32.0km')
+  fireEvent.change(screen.getByLabelText('도착지 선택'), { target: { value: '0' } })
+  expect((screen.getByLabelText('택시비') as HTMLInputElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: '저장' }))
+  await waitFor(() => expect(onSave).toHaveBeenCalled())
+  expect(onSave.mock.calls[0][0].move.path).toBeUndefined()
+  expect(onSave.mock.calls[0][0].move.taxiFare).toBeUndefined()
+})

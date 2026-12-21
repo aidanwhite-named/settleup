@@ -1,4 +1,5 @@
 import { parseKakaoDirections, RouteError } from '../../shared/kakaoRoute'
+import { forbidden, sameOrigin } from '../../shared/http'
 
 interface Env {
   KAKAO_REST_KEY: string
@@ -11,6 +12,7 @@ function json(body: unknown, status = 200) {
 }
 
 export async function onRequestGet(ctx: { request: Request; env: Env }): Promise<Response> {
+  if (!sameOrigin(ctx.request)) return forbidden()
   const q = new URL(ctx.request.url).searchParams
   const origin = q.get('origin') ?? ''
   const destination = q.get('destination') ?? ''

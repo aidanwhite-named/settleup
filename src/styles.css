@@ -128,3 +128,6 @@ td.minus { color: var(--minus); font-weight: 600; }
 .share-bar small { flex-basis: 100%; }
 button.tab { border: 0; border-bottom: 2px solid transparent; background: none; border-radius: 0; }
 button.tab.active { border-color: var(--accent); }
+.thumb { padding: 0; border: 0; }
+.lightbox { position: fixed; inset: 0; background: #000c; display: grid; place-items: center; z-index: 100; padding: 1rem; }
+.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }

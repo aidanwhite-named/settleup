@@ -117,7 +117,8 @@ export function EntryForm(props: {
   const [category, setCategory] = useState<Category>(initial?.category ?? 'meal')
   const [amountText, setAmountText] = useState(initial ? String(initial.amount) : '')
   const [payerId, setPayerId] = useState(initial?.payerId ?? allIds[0] ?? '')
-  const [participantIds, setParticipantIds] = useState(initial?.participantIds ?? allIds)
+  // 개인 비용으로 저장된 지출은 participantIds가 [낸 사람]뿐이라, 개인 해제 시 전원으로 돌아가도록 전원으로 시작
+  const [participantIds, setParticipantIds] = useState(initial && !initial.personal ? initial.participantIds : allIds)
   const [personal, setPersonal] = useState(initial?.personal ?? false)
   const [memo, setMemo] = useState(initial?.memo ?? '')
   const [photoIds, setPhotoIds] = useState(initial?.photoIds ?? [])

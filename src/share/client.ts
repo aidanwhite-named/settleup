@@ -7,7 +7,6 @@ export const shareUrl = (id: string) => `${location.origin}/s/${id}`
 export async function publishShare(trip: Trip): Promise<Trip> {
   const share = trip.share ?? { id: newId(), token: newId() }
   const withShare = { ...trip, share }
-  await saveTrip(withShare)
   const snap = await buildSnapshot(trip.id)
   let res: Response
   try {
@@ -21,6 +20,8 @@ export async function publishShare(trip: Trip): Promise<Trip> {
   }
   if (res.status === 413) throw new Error('사진이 너무 많아 공유할 수 없어요. 사진 일부를 빼고 다시 시도하세요')
   if (!res.ok) throw new Error('공유하지 못했어요 (' + res.status + ')')
+  // 업로드가 성공한 뒤에만 공유 상태를 저장한다(실패하면 없는 링크를 보여 주게 됨)
+  await saveTrip(withShare)
   return withShare
 }
 

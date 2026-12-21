@@ -10,12 +10,19 @@ async function dbPhotoUrl(id: string): Promise<string> {
   return b ? URL.createObjectURL(b) : ''
 }
 
+/** 이미지 data URL과 blob URL만 화면에 쓴다(공유 데이터에 섞인 javascript: 등 차단) */
+export function safePhotoUrl(u: string): string {
+  return /^data:image\/(jpeg|png|webp);base64,/.test(u) || u.startsWith('blob:') ? u : ''
+}
+
 function EntryCard(props: { trip: Trip; entry: Entry; photoUrl(id: string): Promise<string> }) {
   const { entry: e, trip } = props
   const [urls, setUrls] = useState<string[]>([])
+  const [big, setBig] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
-    Promise.all(e.photoIds.map(id => props.photoUrl(id).catch(() => ''))).then(u => alive && setUrls(u.filter(Boolean)))
+    Promise.all(e.photoIds.map(id => props.photoUrl(id).catch(() => '')))
+      .then(u => alive && setUrls(u.map(safePhotoUrl).filter(Boolean)))
     return () => { alive = false }
   }, [e.id])
   const names = new Map(trip.members.map(m => [m.id, m.name]))
@@ -41,7 +48,16 @@ function EntryCard(props: { trip: Trip; entry: Entry; photoUrl(id: string): Prom
       {e.memo && <small>{e.memo}</small>}
       {urls.length > 0 && (
         <div class="thumbs">
-          {urls.map(u => <a href={u} target="_blank" rel="noreferrer" class="thumb"><img src={u} alt="영수증·입장권 사진" /></a>)}
+          {urls.map(u => (
+            <button type="button" class="thumb" aria-label="사진 크게 보기" onClick={() => setBig(u)}>
+              <img src={u} alt="영수증·입장권 사진" />
+            </button>
+          ))}
+        </div>
+      )}
+      {big && (
+        <div class="lightbox" role="dialog" aria-label="사진" onClick={() => setBig(null)}>
+          <img src={big} alt="영수증·입장권 사진" />
         </div>
       )}
     </div>

@@ -2,7 +2,7 @@ import { onRequestGet } from '../../functions/api/route'
 import { okResponse } from '../route/fixture'
 
 function ctx(query: string) {
-  return { request: new Request('https://x.test/api/route?' + query), env: { KAKAO_REST_KEY: 'REST' } } as any
+  return { request: new Request('https://x.test/api/route?' + query, { headers: { referer: 'https://x.test/' } }), env: { KAKAO_REST_KEY: 'REST' } } as any
 }
 
 afterEach(() => vi.unstubAllGlobals())
