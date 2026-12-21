@@ -1,6 +1,6 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { CATEGORIES, CATEGORY_ICON, CATEGORY_LABEL, blankMember, compareEntries, hasCoords, isTransport, namedTrip, resolveEntry, tripMode, unresolveEntry, type Category, type Entry, type Member, type MoveInfo, type Place, type Trip } from '../model/types'
+import { CATEGORIES, CATEGORY_ICON, CATEGORY_LABEL, compareEntries, hasCoords, isTransport, namedTrip, resolveEntry, tripMode, unresolveEntry, type Entry, type Member, type MoveInfo, type Place, type Trip } from '../model/types'
 import { memberUsage, won } from '../model/validate'
 import { entryPayments, entryShares } from '../settle/split'
 import { applyCell, draftReady, dropMember, newDraft, toggleMember, type SheetCol } from '../sheet/edit'
@@ -17,7 +17,6 @@ const COL_NAME: Record<SheetCol, string> = {
 }
 const TEXT_COLS: SheetCol[] = ['at', 'place', 'category', 'amount', 'memo']
 const SIMPLE_COLS: SheetCol[] = ['place', 'amount']
-const QUICK: Category[] = ['meal', 'ticket', 'lodging', 'flight', 'etc']
 const NEW = '__new'
 
 /** 편집을 끝낸 뒤 갈 곳: 닫기 / 다음 칸 / 그 줄의 금액 칸 */
@@ -208,8 +207,6 @@ export function SheetView(props: {
   onSave?(e: Entry): void
   onDelete?(e: Entry): void
   onDetail?(e: Entry | null, kind: 'expense' | 'move'): void
-  /** 사진 올리는 곳으로 간다 */
-  onPhotos?(): void
   /** 새로 쓰다 만 글이 있는 입력 창 */
   unfinished?: { expense: boolean; move: boolean }
   onMembers?(members: Member[]): void
@@ -405,17 +402,12 @@ export function SheetView(props: {
 
   // 간단 모드에는 분류 칸이 없으므로 이름 앞에 붙여 준다
   const kind = (e: Entry) => simple && e.category !== 'etc' && <span class="kind">{CATEGORY_LABEL[e.category]}</span>
-  const startRow = (category: Category) => {
-    setError(null)
-    setDraft(d => ({ ...d, category }))
-    setEditing({ rowId: NEW, col: 'place' })
-  }
   const display = (e: Entry, col: SheetCol, isDraft: boolean) => {
     switch (col) {
       case 'at': return `${e.at.slice(5, 10).replace('-', '/')} ${e.at.slice(11, 16)}`
       case 'place':
         if (e.move) return <RouteTitle move={e.move} />
-        if (isDraft && !e.place.name) return simple && e.category !== 'etc' ? <>{kind(e)}<span class="muted">이름 입력</span></> : ''
+        if (isDraft && !e.place.name) return ''
         return <>{kind(e)}{e.place.name}{hasCoords(e.place) && <span class="pin-mark" title={e.place.address ?? '위치 있음'}>📍</span>}{simple && e.personal && <span class="muted"> · 개인</span>}</>
       case 'category': return `${CATEGORY_ICON[e.category]} ${CATEGORY_LABEL[e.category]}`
       case 'amount': return e.amount ? num(e.amount) : ''
@@ -518,15 +510,6 @@ export function SheetView(props: {
 
   const m = settlementMatrix(trip.members, entries)
   const transfers = minimizeTransfers(m.rows)
-  // 새 칸이 화면 밖에 생기면 안 늘어난 것처럼 보이므로, 추가한 칸까지 표를 밀어 준다
-  const scroller = useRef<HTMLDivElement>(null)
-  const grew = useRef(false)
-  useLayoutEffect(() => {
-    if (!grew.current) return
-    grew.current = false
-    const heads = scroller.current?.querySelectorAll('th.member')
-    heads?.[heads.length - 1]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [slots.length])
   const rowOf = new Map(m.rows.map(r => [r.memberId, r]))
   const lead = simple ? 1 : 3
   const tail = (simple ? 0 : 2) + (readOnly ? 0 : 1)
@@ -572,7 +555,7 @@ export function SheetView(props: {
   return (
     <div class="sheet card">
       <p class="hero-total"><span>함께 쓴 돈</span><strong>{num(m.total.paid)}<small>원</small></strong></p>
-      <div class="table-scroll" ref={scroller}>
+      <div class="table-scroll">
         <table class={simple ? 'sheet-table simple' : 'sheet-table'}
           style={{ minWidth: `${widths.total}px`, ...(readOnly && widths.fixed ? { width: `${widths.total}px` } : {}) }}>
           <colgroup>
@@ -658,12 +641,8 @@ export function SheetView(props: {
       )}
       {!readOnly && (
         <div class="sheet-tools">
-          {QUICK.map(c => <button type="button" onClick={() => startRow(c)}>+ {CATEGORY_LABEL[c]}</button>)}
-          <span class="tools-gap" aria-hidden="true" />
           {!simple && <button type="button" onClick={() => props.onDetail?.(null, 'expense')}>{props.unfinished?.expense ? '지출 상세 이어 쓰기' : '+ 지출 상세'}</button>}
           <button type="button" onClick={() => props.onDetail?.(null, 'move')}>{props.unfinished?.move ? '이동 경로 이어 쓰기' : '+ 이동 경로'}</button>
-          {props.onPhotos && <button type="button" onClick={props.onPhotos}>+ 사진·영수증</button>}
-          {props.onMembers && <button type="button" onClick={() => { grew.current = true; props.onMembers!([...slots, blankMember()]) }}>+ 사람</button>}
         </div>
       )}
     </div>

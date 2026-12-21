@@ -214,16 +214,12 @@ test('simple new row: Enter on the place goes to the amount, saved as etc', () =
 })
 
 test('adding a person while a new row is being set up includes them in it', () => {
-  const onMembers = vi.fn()
   const onSave = vi.fn()
-  const { rerender } = render(<SheetView trip={trip} entries={[]} onSave={onSave} onMembers={onMembers} />)
+  const { rerender } = render(<SheetView trip={trip} entries={[]} onSave={onSave} />)
   fireEvent.click(cell('새 줄 메모'))
   edit('메모 입력', '간식')
   key('메모 입력', 'Enter')
   fireEvent.click(cell('새 줄 지연'))
-  fireEvent.click(cell('+ 사람'))
-  expect(onMembers).toHaveBeenCalledTimes(1)
-  expect(onMembers.mock.calls[0][0].map((m: any) => m.name)).toEqual(['민수', '지연', '현우', ''])
   rerender(<SheetView trip={{ ...trip, members: [...trip.members, { id: 'd', name: '수아' }] }} entries={[]} onSave={onSave} />)
   fireEvent.click(cell('새 줄 금액'))
   edit('금액 입력', '4000')
@@ -363,16 +359,7 @@ test('a single move does not repeat its amount next to the heading', () => {
   expect(document.querySelector('.move-head')!.textContent).toBe('🚗 이동비')
 })
 
-test('a category button starts a new row of that kind', () => {
-  const { onSave } = setup({ trip: { ...trip, mode: 'simple' } })
-  fireEvent.click(cell('+ 입장료'))
-  edit('장소 입력', '성산일출봉')
-  key('장소 입력', 'Enter')
-  edit('금액 입력', '5000')
-  key('금액 입력', 'Enter')
-  expect(onSave.mock.calls.at(-1)![0]).toMatchObject({ category: 'ticket', amount: 5000, place: { name: '성산일출봉' } })
-  fireEvent.click(cell('새 줄 장소'))
-  edit('장소 입력', '편의점')
-  key('장소 입력', 'Enter')
-  expect(onSave.mock.calls.at(-1)![0].category).toBe('etc')
+test('only the route button is left under the transfers', () => {
+  setup({ trip: { ...trip, mode: 'simple' } })
+  expect([...document.querySelectorAll('.sheet-tools button')].map(b => b.textContent)).toEqual(['+ 이동 경로'])
 })

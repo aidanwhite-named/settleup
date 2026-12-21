@@ -238,7 +238,6 @@ table.sheet-table:not(.simple) tr.move:has(+ tr:not(.move)) td { border-bottom: 
 .route-title .more { flex: none; font-size: .82em; color: #a5654c; }
 .kind { display: inline-block; margin-right: .35rem; padding: .05rem .4rem; border-radius: 6px 6px 6px 0; background: #e6eafa; color: var(--fill-text); font-size: .76rem; font-weight: 500; line-height: 1.5; white-space: nowrap; }
 .route-title .kind { flex: none; margin: 0; background: #f8dccf; color: #8f4a30; }
-.tools-gap { width: 1px; height: 1.4rem; margin: 0 .25rem; background: #c9cfdf; }
 table.sheet-table tr.personal td { color: var(--muted); }
 table.sheet-table .c-place .cell { white-space: normal; overflow-wrap: anywhere; }
 table.sheet-table .cell.hidden { visibility: hidden; }
