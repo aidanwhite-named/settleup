@@ -180,6 +180,8 @@ details.card[open] summary { margin-bottom: .75rem; }
 .members button { flex: none; }
 .c-actions { width: 2rem; }
 @media (max-width: 480px) {
+  .page.full { padding: .5rem .5rem 2rem; }
+  .page.full .sheet { padding: .25rem; }
   .top { gap: .5rem; }
   .top h1 { font-size: 1.05rem; }
   .top button { padding: .35rem .4rem; font-size: .85rem; }
