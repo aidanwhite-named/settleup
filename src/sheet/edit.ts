@@ -54,13 +54,13 @@ export function toggleMember(e: Entry, memberId: string, trip: Trip): { entry: E
   return { entry: errors.length ? e : next, errors, needsDetail: false }
 }
 
-export function newDraft(trip: Trip, prev?: Entry): Entry {
+export function newDraft(trip: Trip, prev?: Entry, category: Category = 'meal'): Entry {
   return {
     id: newId(),
     tripId: trip.id,
     at: prev?.at ?? `${trip.startDate}T12:00`,
     place: { name: '' },
-    category: 'meal',
+    category,
     amount: 0,
     payerId: prev?.payerId ?? trip.members[0]?.id ?? '',
     participantIds: allIds(trip),

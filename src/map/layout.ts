@@ -1,4 +1,4 @@
-import { hasCoords, type Entry, type Place, type Trip } from '../model/types'
+import { compareEntries, hasCoords, type Entry, type Place, type Trip } from '../model/types'
 
 export const DAY_COLORS = ['#2f6fed', '#e8590c', '#2b8a3e', '#ae3ec9', '#d6336c', '#0c8599', '#795548']
 
@@ -17,10 +17,17 @@ export function entryTitle(e: Entry): string {
   return e.move ? `${e.move.from.name || '?'} → ${e.move.to.name || '?'}` : e.place.name
 }
 
+/** 지도에 그릴 위치가 하나라도 있는지 */
+export function hasMapData(entries: Entry[]): boolean {
+  return entries.some(e => e.move
+    ? (e.move.path?.length ?? 0) >= 2 || [e.move.from, ...e.move.waypoints, e.move.to].filter(hasCoords).length >= 2
+    : hasCoords(e.place))
+}
+
 const pt = (p: Place): [number, number] => [p.lat!, p.lng!]
 
 export function buildMapModel(trip: Trip, entries: Entry[]) {
-  const sorted = [...entries].sort((a, b) => a.at.localeCompare(b.at))
+  const sorted = [...entries].sort(compareEntries)
   const markers: MapMarker[] = []
   const lines: MapLine[] = []
   const timeline: TimelineItem[] = []

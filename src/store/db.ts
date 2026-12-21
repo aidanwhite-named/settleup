@@ -1,5 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb'
-import { newId, type Entry, type Trip } from '../model/types'
+import { compareEntries, newId, type Entry, type Trip } from '../model/types'
 
 interface PhotoRecord { id: string; type: string; buf: ArrayBuffer }
 
@@ -43,7 +43,7 @@ export async function deleteTrip(id: string): Promise<void> {
 
 export async function listEntries(tripId: string): Promise<Entry[]> {
   const all = (await (await db()).getAllFromIndex('entries', 'byTrip', tripId)) as Entry[]
-  return all.sort((a, b) => a.at.localeCompare(b.at))
+  return all.sort(compareEntries)
 }
 export async function getEntry(id: string): Promise<Entry | undefined> {
   return (await db()).get('entries', id)

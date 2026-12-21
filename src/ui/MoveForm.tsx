@@ -40,6 +40,11 @@ export function MoveForm(props: {
   initial?: Entry
   onSave(e: Entry): void
   onCancel(): void
+  onDelete?(): void
+  /** 간단 모드: 일시 칸을 숨긴다 */
+  simple?: boolean
+  /** 새 기록의 기본 일시 */
+  at?: string
   route?: typeof fetchRoute
   search?: (q: string) => Promise<Place[]>
 }) {
@@ -49,7 +54,7 @@ export function MoveForm(props: {
   const places = previousPlaces(props.entries.filter(e => e.id !== initial?.id))
   const allIds = trip.members.map(x => x.id)
 
-  const [at, setAt] = useState(initial?.at ?? defaultAt(trip))
+  const [at, setAt] = useState(initial?.at ?? props.at ?? defaultAt(trip))
   const [from, setFrom] = useState<Place>(m?.from ?? { name: '' })
   const [to, setTo] = useState<Place>(m?.to ?? { name: '' })
   const [waypoints, setWaypoints] = useState<Place[]>(m?.waypoints ?? [])
@@ -125,6 +130,7 @@ export function MoveForm(props: {
       personal: false,
       memo,
       photoIds,
+      createdAt: initial ? initial.createdAt : Date.now(),
       items: [],
       move,
     }
@@ -151,10 +157,10 @@ export function MoveForm(props: {
   return (
     <form class="card form" onSubmit={save}>
       <h2>{initial ? '이동 수정' : '이동 추가'}</h2>
-      <label class="field">
+      {!props.simple && <label class="field">
         일시
         <input type="datetime-local" value={at} onInput={e => setAt((e.target as HTMLInputElement).value)} />
-      </label>
+      </label>}
       <PlaceSearch label="출발지" value={from} onChange={pickFrom} search={search} />
       <PrevSelect label="출발지 선택" places={places} onPick={pickFrom} />
       {waypoints.map((w, i) => (
@@ -205,12 +211,13 @@ export function MoveForm(props: {
       <PayerSelect trip={trip} value={payerId} onChange={setPayerId} />
       <ParticipantChecks trip={trip} value={participantIds} onChange={setParticipantIds} />
       <PhotoField value={photoIds} onChange={setPhotoIds} />
-      <label class="field">
+      {(!props.simple || memo) && <label class="field">
         메모
         <input value={memo} onInput={e => setMemo((e.target as HTMLInputElement).value)} />
-      </label>
+      </label>}
       {errors.length > 0 && <ul class="errors">{errors.map(e => <li>{e}</li>)}</ul>}
       <div class="row end">
+        {props.onDelete && <button type="button" class="danger" onClick={() => { if (confirm('이 기록을 삭제할까요?')) props.onDelete!() }}>삭제</button>}
         <button type="button" onClick={props.onCancel}>취소</button>
         <button type="submit" class="primary">저장</button>
       </div>

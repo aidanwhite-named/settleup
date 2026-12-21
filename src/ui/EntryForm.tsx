@@ -108,13 +108,18 @@ export function EntryForm(props: {
   initial?: Entry
   onSave(e: Entry): void
   onCancel(): void
+  onDelete?(): void
+  /** 간단 모드: 일시·분류·개인·메모 칸을 숨긴다 */
+  simple?: boolean
+  /** 새 기록의 기본 일시 */
+  at?: string
   search?: (q: string) => Promise<Place[]>
 }) {
   const { trip, initial } = props
   const allIds = trip.members.map(m => m.id)
-  const [at, setAt] = useState(initial?.at ?? defaultAt(trip))
+  const [at, setAt] = useState(initial?.at ?? props.at ?? defaultAt(trip))
   const [place, setPlace] = useState<Place>(initial?.place ?? { name: '' })
-  const [category, setCategory] = useState<Category>(initial?.category ?? 'meal')
+  const [category, setCategory] = useState<Category>(initial?.category ?? (props.simple ? 'etc' : 'meal'))
   const [amountText, setAmountText] = useState(initial ? String(initial.amount) : '')
   const [payerId, setPayerId] = useState(initial?.payerId ?? allIds[0] ?? '')
   // 개인 비용으로 저장된 지출은 participantIds가 [낸 사람]뿐이라, 개인 해제 시 전원으로 돌아가도록 전원으로 시작
@@ -153,6 +158,7 @@ export function EntryForm(props: {
       personal,
       memo,
       photoIds,
+      createdAt: initial ? initial.createdAt : Date.now(),
       items: personal ? [] : finalItems,
       ...(initial?.move ? { move: initial.move } : {}),
     }
@@ -164,12 +170,12 @@ export function EntryForm(props: {
   return (
     <form class="card form" onSubmit={save}>
       <h2>{initial ? '지출 수정' : '지출 추가'}</h2>
-      <label class="field">
+      {!props.simple && <label class="field">
         일시
         <input type="datetime-local" value={at} onInput={e => setAt((e.target as HTMLInputElement).value)} />
-      </label>
+      </label>}
       <PlaceSearch label="장소" value={place} onChange={setPlace} search={props.search ?? searchPlaces} />
-      <div class="field">
+      {!props.simple && <div class="field">
         <span>분류</span>
         <div class="chips">
           {CATEGORIES.map(c => (
@@ -179,16 +185,16 @@ export function EntryForm(props: {
             </label>
           ))}
         </div>
-      </div>
+      </div>}
       <label class="field">
         금액
         <input inputMode="numeric" value={amountText} onInput={e => setAmountText((e.target as HTMLInputElement).value)} placeholder="0" />
       </label>
       <PayerSelect trip={trip} value={payerId} onChange={setPayerId} />
-      <label class="chip">
+      {(!props.simple || personal) && <label class="chip">
         <input type="checkbox" checked={personal} onChange={() => setPersonal(!personal)} />
         개인 비용 (정산에서 제외)
-      </label>
+      </label>}
       {!personal && <ParticipantChecks trip={trip} value={participantIds} onChange={setParticipantIds} />}
       {!personal && (
         <div class="field">
@@ -210,12 +216,13 @@ export function EntryForm(props: {
         </div>
       )}
       <PhotoField value={photoIds} onChange={setPhotoIds} />
-      <label class="field">
+      {(!props.simple || memo) && <label class="field">
         메모
         <input value={memo} onInput={e => setMemo((e.target as HTMLInputElement).value)} />
-      </label>
+      </label>}
       {errors.length > 0 && <ul class="errors">{errors.map(e => <li>{e}</li>)}</ul>}
       <div class="row end">
+        {props.onDelete && <button type="button" class="danger" onClick={() => { if (confirm('이 기록을 삭제할까요?')) props.onDelete!() }}>삭제</button>}
         <button type="button" onClick={props.onCancel}>취소</button>
         <button type="submit" class="primary">저장</button>
       </div>

@@ -19,7 +19,7 @@ const emptyRow = (memberId: string): MatrixRow => ({
   personal: 0,
 })
 
-/** 사람 × 분류 정산표. 각 행의 분류 합 = 쓴 몫, 합계 행은 모든 사람의 합. */
+/** 사람 × 분류 정산표. 각 행의 분류 합 = 비용, 합계 행은 모든 사람의 합. */
 export function settlementMatrix(members: Member[], entries: Entry[]) {
   const map = new Map<string, MatrixRow>(members.map(m => [m.id, emptyRow(m.id)]))
   const row = (id: string) => {

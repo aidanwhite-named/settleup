@@ -31,9 +31,10 @@ export function TripSettings(props: { trip: Trip; entries: Entry[]; onSave(t: Tr
     const km = Number(kmText)
     if (!name.trim()) return setMsg('여행 이름을 입력하세요')
     if (members.length === 0) return setMsg('일행을 한 명 이상 추가하세요')
+    if (members.some(m => !m.name.trim())) return setMsg('일행 이름을 입력하세요')
     if (endDate < startDate) return setMsg('끝나는 날이 시작일보다 빠릅니다')
     if (!fuel || !(km > 0)) return setMsg('유가와 연비를 올바르게 입력하세요')
-    props.onSave({ ...trip, name: name.trim(), startDate, endDate, members, fuelPricePerL: fuel, kmPerL: km })
+    props.onSave({ ...trip, name: name.trim(), startDate, endDate, members: members.map(m => ({ ...m, name: m.name.trim() })), fuelPricePerL: fuel, kmPerL: km })
   }
 
   return (
@@ -48,8 +49,9 @@ export function TripSettings(props: { trip: Trip; entries: Entry[]; onSave(t: Tr
         <legend>일행</legend>
         <ul class="members">
           {members.map(m => (
-            <li>
-              <span>{m.name}</span>
+            <li key={m.id}>
+              <input aria-label={`${m.name} 이름`} value={m.name}
+                onInput={e => { const v = (e.target as HTMLInputElement).value; setMembers(members.map(x => (x.id === m.id ? { ...x, name: v } : x))) }} />
               <button type="button" aria-label={`${m.name} 삭제`} onClick={() => remove(m)}>삭제</button>
             </li>
           ))}

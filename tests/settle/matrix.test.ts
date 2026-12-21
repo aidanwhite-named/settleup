@@ -22,7 +22,7 @@ test('total row balances out', () => {
   expect(m.total.share).toBe(total)
   expect(m.total.paid).toBe(total)
   expect(m.total.balance).toBe(0)
-  expect(m.total.byCategory).toEqual({ meal: 84000, ticket: 15000, transport: 4429, etc: 0 })
+  expect(m.total.byCategory).toEqual({ meal: 84000, lodging: 0, flight: 0, ticket: 15000, transport: 4429, etc: 0 })
   expect(m.hasPersonal).toBe(false)
 })
 
