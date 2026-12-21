@@ -10,6 +10,7 @@ import { TripSettings } from './TripSettings'
 import { MapView } from './MapView'
 import { ShareBar } from './ShareBar'
 import { SheetView } from './SheetView'
+import { ReceiptGallery } from './ReceiptGallery'
 import { BackupNotice } from './BackupNotice'
 import { rememberTrip } from './Home'
 
@@ -97,10 +98,14 @@ export function TripDetail(props: { tripId: string; settings?: boolean; go(hash:
       </header>
       {sharing && <ShareBar trip={trip} onChange={reload} />}
       <div class={hasMapData(entries) ? 'desk with-map' : 'desk'}>
+        <div class="desk-main">
         <SheetView trip={trip} entries={entries}
           onSave={async e => { await saveEntry(e); reload() }}
+          onDelete={async e => { await deleteEntry(e.id); reload() }}
           onAddMember={name => update({ members: [...trip.members, { id: newId(), name }] })}
           onDetail={(e, kind) => setDetail({ kind, entry: e ?? undefined })} />
+        <ReceiptGallery entries={entries} />
+        </div>
         <MapView trip={trip} entries={entries} />
       </div>
       {entries.length > 0 && <BackupNotice trip={trip} onBackup={backup} />}

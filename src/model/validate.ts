@@ -10,10 +10,15 @@ export function parseAmount(input: string): number | null {
   return Number.isSafeInteger(n) && n > 0 ? n : null
 }
 
+/** 금액 칸의 글자를 읽는다. 비었거나 0이면 0(금액 없음), 숫자가 아니면 null. */
+export function readAmount(input: string): number | null {
+  return /^[0\s원,]*$/.test(input) ? 0 : parseAmount(input)
+}
+
 export function validateEntry(e: Entry, trip: Trip): string[] {
   const errors: string[] = []
   const ids = new Set(trip.members.map(m => m.id))
-  if (!Number.isInteger(e.amount) || e.amount <= 0) errors.push('금액을 올바르게 입력하세요')
+  if (!Number.isInteger(e.amount) || e.amount < 0) errors.push('금액을 올바르게 입력하세요')
   if (!ids.has(e.payerId)) errors.push('낸 사람을 선택하세요')
   if (e.participantIds.length === 0) errors.push('함께한 사람을 한 명 이상 선택하세요')
   let sum = 0

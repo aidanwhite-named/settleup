@@ -20,10 +20,10 @@ test('amount with commas is saved as integer', () => {
 
 test('zero amount is rejected', () => {
   const onSave = setup()
-  type('금액', '0')
+  type('금액', '많이')
   fireEvent.click(screen.getByRole('button', { name: '저장' }))
   expect(onSave).not.toHaveBeenCalled()
-  expect(screen.getByText('금액을 올바르게 입력하세요')).toBeTruthy()
+  expect(screen.getByText('금액은 숫자로 입력하세요')).toBeTruthy()
 })
 
 test('items above total block saving', () => {

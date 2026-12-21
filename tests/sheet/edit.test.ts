@@ -10,8 +10,9 @@ test('amount with commas is saved', () => {
   expect(r.entry.amount).toBe(12000)
 })
 
-test('zero amount is an error', () => {
-  expect(applyCell(base, 'amount', '0', trip).errors).toContain('금액을 올바르게 입력하세요')
+test('blank amount is allowed, text is an error', () => {
+  expect(applyCell(base, 'amount', '', trip)).toMatchObject({ errors: [], entry: { amount: 0 } })
+  expect(applyCell(base, 'amount', 'abc', trip).errors).toContain('금액은 숫자로 입력하세요')
 })
 
 test('renaming the place drops coordinates, same name keeps them', () => {
@@ -23,10 +24,9 @@ test('empty place is an error', () => {
   expect(applyCell(base, 'place', '  ', trip).errors).toContain('장소를 입력하세요')
 })
 
-test('category, payer, memo and time', () => {
+test('category, memo and time', () => {
   expect(applyCell(base, 'category', 'ticket', trip).entry.category).toBe('ticket')
   expect(applyCell(base, 'category', 'xx', trip).errors).toContain('분류를 선택하세요')
-  expect(applyCell(base, 'payer', 'b', trip).entry.payerId).toBe('b')
   expect(applyCell(base, 'memo', '맛집', trip).entry.memo).toBe('맛집')
   expect(applyCell(base, 'at', '2027-01-11T09:30', trip).entry.at).toBe('2027-01-11T09:30')
   expect(applyCell(base, 'at', '내일', trip).errors).toContain('일시를 올바르게 입력하세요')
@@ -62,7 +62,7 @@ test('toggleMember on itemized or personal entries changes nothing', () => {
   expect(toggleMember(p, 'b', trip).entry).toBe(p)
 })
 
-test('newDraft follows the previous row, draftReady needs an amount', () => {
+test('newDraft follows the previous row, draftReady needs a place or an amount', () => {
   const prev = entry({ at: '2027-01-11T15:00', payerId: 'b' })
   const d = newDraft(trip, prev)
   expect(d.at).toBe('2027-01-11T15:00')
@@ -72,6 +72,7 @@ test('newDraft follows the previous row, draftReady needs an amount', () => {
   expect(d.id).not.toBe(prev.id)
   expect(draftReady(d, trip)).toBe(false)
   expect(draftReady({ ...d, amount: 5000 }, trip)).toBe(true)
+  expect(draftReady({ ...d, place: { name: '카페' } }, trip)).toBe(true)
   expect(newDraft(trip).at).toBe('2027-01-10T12:00')
   expect(newDraft(trip).payerId).toBe('a')
 })

@@ -5,7 +5,7 @@ import { loadKakao } from '../map/kakao'
 import { buildMapModel, dayColor, dayNumber, entryTitle, hasMapData } from '../map/layout'
 import { getPhoto } from '../store/db'
 
-async function dbPhotoUrl(id: string): Promise<string> {
+export async function dbPhotoUrl(id: string): Promise<string> {
   const b = await getPhoto(id)
   return b ? URL.createObjectURL(b) : ''
 }
@@ -15,7 +15,7 @@ export function safePhotoUrl(u: string): string {
   return /^data:image\/(jpeg|png|webp);base64,/.test(u) || u.startsWith('blob:') ? u : ''
 }
 
-export function EntryCard(props: { trip: Trip; entry: Entry; photoUrl(id: string): Promise<string> }) {
+function EntryCard(props: { trip: Trip; entry: Entry; photoUrl(id: string): Promise<string> }) {
   const { entry: e, trip } = props
   const [urls, setUrls] = useState<string[]>([])
   const [big, setBig] = useState<string | null>(null)
@@ -29,7 +29,7 @@ export function EntryCard(props: { trip: Trip; entry: Entry; photoUrl(id: string
   return (
     <div class="entry-card">
       <div class="row between">
-        <strong>{CATEGORY_ICON[e.category]} {entryTitle(e)} {won(e.amount)}</strong>
+        <strong>{CATEGORY_ICON[e.category]} {entryTitle(e)} {e.amount ? won(e.amount) : ''}</strong>
         <span class="muted">{e.at.slice(5, 10).replace('-', '/')} {e.at.slice(11, 16)}</span>
       </div>
       {e.move?.distanceM !== undefined && (

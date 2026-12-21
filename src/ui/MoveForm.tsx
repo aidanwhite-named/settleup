@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { hasCoords, newId, type Entry, type MoveInfo, type Place, type Trip } from '../model/types'
-import { parseAmount, validateEntry, won } from '../model/validate'
+import { parseAmount, readAmount, validateEntry, won } from '../model/validate'
 import { fuelCost } from '../route/fuel'
 import { fetchRoute } from '../route/client'
 import { RouteError, type RouteResult } from '../../shared/kakaoRoute'
@@ -64,7 +64,7 @@ export function MoveForm(props: {
   const [kmText, setKmText] = useState(m?.distanceM !== undefined ? (m.distanceM / 1000).toFixed(1) : '')
   const [tollText, setTollText] = useState(m?.tollFare !== undefined ? String(m.tollFare) : '')
   const [include, setInclude] = useState<Include>(m?.include ?? { toll: true, fuel: true, taxi: false })
-  const [amountText, setAmountText] = useState(initial ? String(initial.amount) : '')
+  const [amountText, setAmountText] = useState(initial?.amount ? String(initial.amount) : '')
   const [manualAmount, setManualAmount] = useState(!!initial)
   const [payerId, setPayerId] = useState(initial?.payerId ?? allIds[0] ?? '')
   const [participantIds, setParticipantIds] = useState(initial?.participantIds ?? allIds)
@@ -135,6 +135,7 @@ export function MoveForm(props: {
       move,
     }
     const errs = validateEntry(entry, trip)
+    if (readAmount(amountText) === null) errs.unshift('금액은 숫자로 입력하세요')
     setErrors(errs)
     if (errs.length === 0) props.onSave(entry)
   }

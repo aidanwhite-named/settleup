@@ -40,10 +40,10 @@ test('Escape cancels the edit', () => {
 test('invalid amount is not saved and shows a warning', () => {
   const { onSave } = setup()
   fireEvent.click(cell('1행 금액'))
-  edit('금액 입력', '0')
+  edit('금액 입력', '많이')
   key('금액 입력', 'Enter')
   expect(onSave).not.toHaveBeenCalled()
-  expect(screen.getByRole('alert').textContent).toContain('금액을 올바르게 입력하세요')
+  expect(screen.getByRole('alert').textContent).toContain('금액은 숫자로 입력하세요')
 })
 
 test('member cell toggles participation and shows shares', () => {
@@ -60,17 +60,79 @@ test('member cell on an itemized row opens the detail panel', () => {
   expect(onDetail).toHaveBeenCalledWith(expect.objectContaining({ id: 'r2' }), 'expense')
 })
 
-test('new row waits for an amount, then saves with what was typed', () => {
+test('a place alone is saved without an amount, then the amount is added to that row', () => {
   const { onSave } = setup()
   fireEvent.click(cell('새 줄 장소'))
   edit('장소 입력', '편의점')
   key('장소 입력', 'Enter')
+  expect(onSave).toHaveBeenCalledTimes(1)
+  expect(onSave.mock.calls[0][0]).toMatchObject({ place: { name: '편의점' }, amount: 0, at: '2027-01-10T15:00', tripId: 't' })
+  key('금액 입력', 'Enter')
+  expect(onSave).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(cell('3행 금액').textContent).toBe('')
+  fireEvent.click(cell('3행 금액'))
+  edit('금액 입력', '4500')
+  key('금액 입력', 'Enter')
+  expect(onSave.mock.calls[1][0]).toMatchObject({ id: onSave.mock.calls[0][0].id, amount: 4500 })
+})
+
+test('leaving the new place for the amount cell continues on the saved row', () => {
+  const { onSave } = setup()
+  fireEvent.click(cell('새 줄 장소'))
+  edit('장소 입력', '편의점')
+  fireEvent.blur(screen.getByLabelText('장소 입력'), { relatedTarget: cell('새 줄 금액') })
+  edit('금액 입력', '4500')
+  key('금액 입력', 'Enter')
+  expect(onSave.mock.calls[1][0]).toMatchObject({ place: { name: '편의점' }, amount: 4500 })
+})
+
+test('a row can be deleted with its button or by clearing the place', () => {
+  const onDelete = vi.fn()
+  const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  const { onSave } = setup({ onDelete })
+  fireEvent.click(cell('1행 삭제'))
+  expect(onDelete).not.toHaveBeenCalled()
+  ask.mockReturnValue(true)
+  fireEvent.click(cell('1행 삭제'))
+  expect(onDelete.mock.calls[0][0].id).toBe('r1')
+  expect(screen.queryByText('흑돼지집')).toBeNull()
+  fireEvent.click(cell('1행 장소'))
+  edit('장소 입력', '')
+  key('장소 입력', 'Enter')
+  expect(onDelete.mock.calls[1][0].id).toBe('r2')
   expect(onSave).not.toHaveBeenCalled()
+  ask.mockRestore()
+})
+
+test('payer is picked above the table and marked in the row', () => {
+  const { onSave } = setup()
+  expect(cell('1행 민수').textContent).toBe('낸10,000')
+  fireEvent.click(cell('지연'))
   fireEvent.click(cell('새 줄 금액'))
   edit('금액 입력', '4500')
   key('금액 입력', 'Enter')
-  expect(onSave).toHaveBeenCalledTimes(1)
-  expect(onSave.mock.calls[0][0]).toMatchObject({ place: { name: '편의점' }, amount: 4500, at: '2027-01-10T15:00', tripId: 't' })
+  expect(onSave.mock.calls[0][0].payerId).toBe('b')
+  expect(cell('1행 민수').textContent).toBe('낸10,000')
+})
+
+test('dragging a header edge resizes that column and is remembered', () => {
+  HTMLElement.prototype.setPointerCapture = () => {} // jsdom에는 실제 포인터가 없다
+  const { unmount } = render(<SheetView trip={trip} entries={rows} />)
+  const handle = () => document.querySelector('th[data-col=amount] .col-resize')!
+  const width = () => document.querySelectorAll('col')[3].style.width
+  fireEvent.pointerDown(handle(), { clientX: 100 })
+  fireEvent.pointerMove(handle(), { clientX: 190 })
+  fireEvent.pointerUp(handle())
+  const wide = width()
+  expect(parseInt(wide)).toBeGreaterThanOrEqual(130)
+  fireEvent.pointerMove(handle(), { clientX: 300 })
+  expect(width()).toBe(wide)
+  unmount()
+  render(<SheetView trip={trip} entries={rows} />)
+  expect(width()).toBe(wide)
+  fireEvent.dblClick(handle())
+  expect(width()).toBe('84px')
 })
 
 test('place search result saves coordinates', async () => {
@@ -124,13 +186,13 @@ const totals = () => screen.getAllByRole('rowheader').map(h => h.textContent)
 
 test('day trips show only place, amount, payer and people', () => {
   setup({ trip: dayTrip })
-  expect(headers()).toEqual(['장소', '금액', '낸 사람', '민수', '지연', '현우', ''])
+  expect(headers()).toEqual(['장소', '금액', '민수', '지연', '현우', ''])
   expect(totals()).toEqual(['비용', '낸 돈', '차액'])
 })
 
 test('overnight trips add time, category, personal, memo and only the categories in use', () => {
   setup({ entries: [...rows, entry({ id: 'r3', at: '2027-01-10T20:00', amount: 60000, category: 'lodging' })] })
-  expect(headers()).toEqual(['일시', '장소', '분류', '금액', '낸 사람', '민수', '지연', '현우', '개인', '메모', ''])
+  expect(headers()).toEqual(['일시', '장소', '분류', '금액', '민수', '지연', '현우', '개인', '메모', ''])
   expect(totals()).toEqual(['🍽️ 식사', '🏨 숙소', '비용', '낸 돈', '차액'])
 })
 
@@ -149,30 +211,27 @@ test('simple new row: Enter on the place goes to the amount, saved as etc', () =
   key('장소 입력', 'Enter')
   edit('금액 입력', '4500')
   key('금액 입력', 'Enter')
-  expect(onSave.mock.calls[0][0]).toMatchObject({ place: { name: '편의점' }, amount: 4500, category: 'etc', createdAt: expect.any(Number) })
+  expect(onSave.mock.calls[1][0]).toMatchObject({ place: { name: '편의점' }, amount: 4500, category: 'etc', createdAt: expect.any(Number) })
 })
 
-test('adding a person while typing a new row includes them in it', () => {
+test('adding a person while a new row is being set up includes them in it', () => {
   const onAddMember = vi.fn()
   const onSave = vi.fn()
-  const { rerender } = render(<SheetView trip={dayTrip} entries={[]} onSave={onSave} onAddMember={onAddMember} />)
-  fireEvent.click(cell('새 줄 장소'))
-  edit('장소 입력', '편의점')
-  key('장소 입력', 'Escape')
-  fireEvent.click(cell('새 줄 장소'))
-  edit('장소 입력', '편의점')
-  key('장소 입력', 'Enter')
-  key('금액 입력', 'Escape')
+  const { rerender } = render(<SheetView trip={trip} entries={[]} onSave={onSave} onAddMember={onAddMember} />)
+  fireEvent.click(cell('새 줄 메모'))
+  edit('메모 입력', '간식')
+  key('메모 입력', 'Enter')
+  fireEvent.click(cell('새 줄 지연'))
   fireEvent.click(cell('+ 사람'))
   edit('새 일행 이름', '수아')
   key('새 일행 이름', 'Enter')
   expect(onAddMember).toHaveBeenCalledWith('수아')
   expect(onAddMember).toHaveBeenCalledTimes(1)
-  rerender(<SheetView trip={{ ...dayTrip, members: [...trip.members, { id: 'd', name: '수아' }] }} entries={[]} onSave={onSave} />)
+  rerender(<SheetView trip={{ ...trip, members: [...trip.members, { id: 'd', name: '수아' }] }} entries={[]} onSave={onSave} />)
   fireEvent.click(cell('새 줄 금액'))
   edit('금액 입력', '4000')
   key('금액 입력', 'Enter')
-  expect(onSave.mock.calls[0][0].participantIds).toEqual(['a', 'b', 'c', 'd'])
+  expect(onSave.mock.calls[0][0]).toMatchObject({ memo: '간식', participantIds: ['a', 'c', 'd'] })
 })
 
 test('a typed place gets its location, keeping its name and edits made meanwhile', async () => {

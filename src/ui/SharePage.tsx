@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'preact/hooks'
-import type { Entry, Trip } from '../model/types'
+import type { Trip } from '../model/types'
 import { hasMapData } from '../map/layout'
 import { loadShared } from '../share/client'
 import type { Snapshot } from '../share/snapshot'
-import { EntryCard, MapView } from './MapView'
+import { MapView } from './MapView'
+import { ReceiptGallery } from './ReceiptGallery'
 import { SheetView } from './SheetView'
 
 export function SharePage(props: { id: string }) {
   const [snap, setSnap] = useState<Snapshot | null | undefined>(undefined)
   const [err, setErr] = useState('')
-  const [open, setOpen] = useState<Entry | null>(null)
   useEffect(() => {
     loadShared(props.id).then(setSnap).catch(e => setErr((e as Error).message))
   }, [props.id])
@@ -27,17 +27,12 @@ export function SharePage(props: { id: string }) {
       <header class="top"><h1>{trip.name} 정산</h1></header>
       <p class="muted">{period} · {snap.publishedAt.slice(0, 10)} 기준</p>
       <div class={hasMapData(snap.entries) ? 'desk with-map' : 'desk'}>
-        <SheetView trip={trip} entries={snap.entries} readOnly onDetail={e => setOpen(e)} />
+        <div class="desk-main">
+          <SheetView trip={trip} entries={snap.entries} readOnly />
+          <ReceiptGallery entries={snap.entries} photoUrl={photoUrl} />
+        </div>
         <MapView trip={trip} entries={snap.entries} photoUrl={photoUrl} />
       </div>
-      {open && (
-        <div class="drawer-backdrop" onClick={ev => { if (ev.target === ev.currentTarget) setOpen(null) }}>
-          <div class="drawer" role="dialog" aria-label="지출 사진">
-            <div class="row end"><button type="button" onClick={() => setOpen(null)}>닫기</button></div>
-            <div class="card"><EntryCard trip={trip} entry={open} photoUrl={photoUrl} /></div>
-          </div>
-        </div>
-      )}
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { CATEGORIES, CATEGORY_LABEL, hasCoords, newId, type Category, type Entry, type Item, type Place, type Trip } from '../model/types'
-import { parseAmount, validateEntry, won } from '../model/validate'
+import { parseAmount, readAmount, validateEntry, won } from '../model/validate'
 import { searchPlaces } from '../map/kakao'
 import { resizeImage } from '../photo/resize'
 import { getPhoto, savePhoto } from '../store/db'
@@ -120,7 +120,7 @@ export function EntryForm(props: {
   const [at, setAt] = useState(initial?.at ?? props.at ?? defaultAt(trip))
   const [place, setPlace] = useState<Place>(initial?.place ?? { name: '' })
   const [category, setCategory] = useState<Category>(initial?.category ?? (props.simple ? 'etc' : 'meal'))
-  const [amountText, setAmountText] = useState(initial ? String(initial.amount) : '')
+  const [amountText, setAmountText] = useState(initial?.amount ? String(initial.amount) : '')
   const [payerId, setPayerId] = useState(initial?.payerId ?? allIds[0] ?? '')
   // 개인 비용으로 저장된 지출은 participantIds가 [낸 사람]뿐이라, 개인 해제 시 전원으로 돌아가도록 전원으로 시작
   const [participantIds, setParticipantIds] = useState(initial && !initial.personal ? initial.participantIds : allIds)
@@ -163,6 +163,7 @@ export function EntryForm(props: {
       ...(initial?.move ? { move: initial.move } : {}),
     }
     const errs = validateEntry(entry, trip)
+    if (readAmount(amountText) === null) errs.unshift('금액은 숫자로 입력하세요')
     setErrors(errs)
     if (errs.length === 0) props.onSave(entry)
   }
