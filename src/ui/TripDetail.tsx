@@ -161,7 +161,7 @@ export function TripDetail(props: { tripId: string; settings?: boolean; go(hash:
       </div>
       {usesFolder()
         ? <div class="notice"><span>이 컴퓨터의 settleup\data 폴더에 저장돼요</span><button type="button" onClick={backup}>백업 파일 저장</button></div>
-        : entries.length > 0 && <BackupNotice trip={trip} onBackup={backup} />}
+        : <BackupNotice trip={trip} onBackup={backup} />}
       <SyncBar />
       {detail && (
         <div class="drawer-backdrop" onClick={ev => { if (ev.target === ev.currentTarget) close() }}>

@@ -276,6 +276,9 @@ button.name-slot:hover { background: var(--accent-soft); }
 .name-slot.empty::after { content: '+'; }
 th.member:nth-child(even) .name-slot.empty { border-radius: 10px var(--cut) 10px 10px; }
 th.member:nth-child(3n) .name-slot.empty { border-radius: 10px 10px var(--cut) 10px; }
+.slot-remove { display: block; width: 100%; min-height: 1.5rem; margin-top: .15rem; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1rem; line-height: 1; }
+.slot-remove::before { content: '−'; }
+.slot-remove:hover { background: var(--accent-soft); color: var(--minus); }
 table.sheet-table thead th:has(.name-editor) { z-index: 6; }
 /* 이름을 적는 동안 너비 조절선이 창 위로 비쳐 보이지 않게 */
 th:has(.name-editor) .col-resize { display: none; }

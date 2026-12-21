@@ -285,6 +285,18 @@ test('clicking a blank slot names it; leaving it empty or Escape keeps it blank'
   expect(onMembers.mock.calls[1][0].map((m: any) => m.id)).toEqual(['a', 'b', 'x'])
 })
 
+test('the minus button removes a blank slot or an unused person, but not someone who paid', () => {
+  const onMembers = vi.fn()
+  setup({ trip: slotTrip, entries: [entry({ id: 'e', amount: 10000, payerId: 'a', participantIds: ['a'] })], onMembers })
+  fireEvent.click(cell('3번 빈칸 빼기'))
+  expect(onMembers.mock.calls[0][0].map((m: any) => m.id)).toEqual(['a', 'b', 'y'])
+  fireEvent.click(cell('지연 빼기'))
+  expect(onMembers.mock.calls[1][0].map((m: any) => m.id)).toEqual(['a', 'x', 'y'])
+  fireEvent.click(cell('민수 빼기'))
+  expect(screen.getByRole('alert').textContent).toContain('뺄 수 없습니다')
+  expect(onMembers).toHaveBeenCalledTimes(2)
+})
+
 test('a name used by expenses cannot be cleared or removed', () => {
   const onMembers = vi.fn()
   setup({ onMembers })

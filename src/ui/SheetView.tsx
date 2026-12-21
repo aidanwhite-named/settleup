@@ -537,8 +537,12 @@ export function SheetView(props: {
       return <NameEditor key={p.id} index={i} initial={p.name} onCommit={(name, next) => nameSlot(p, name, next)} onCancel={() => setNaming(null)} onRemove={() => removeSlot(p)} />
     }
     return (
-      <button type="button" class={p.name ? 'name-slot' : 'name-slot empty'} title="눌러서 이름 적기"
-        aria-label={p.name ? `${p.name} 이름 바꾸기` : `${i + 1}번 이름 칸`} onClick={() => setNaming(p.id)}>{p.name && <><Mark index={i} /><span>{p.name}</span></>}</button>
+      <>
+        <button type="button" class={p.name ? 'name-slot' : 'name-slot empty'} title="눌러서 이름 적기"
+          aria-label={p.name ? `${p.name} 이름 바꾸기` : `${i + 1}번 이름 칸`} onClick={() => setNaming(p.id)}>{p.name && <><Mark index={i} /><span>{p.name}</span></>}</button>
+        <button type="button" class="slot-remove" title={p.name ? '이 사람 빼기' : '빈칸 없애기'}
+          aria-label={p.name ? `${p.name} 빼기` : `${i + 1}번 빈칸 빼기`} onClick={() => removeSlot(p)} />
+      </>
     )
   }
   const th = (col: string, label: ComponentChildren, cls = '') => (
