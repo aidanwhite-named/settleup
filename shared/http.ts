@@ -10,6 +10,14 @@ export async function sha256(s: string): Promise<string> {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
+/** 링크 미리보기에 보일 이름과 날짜. 알아볼 수 없으면 null */
+export interface ShareCard { name: string; startDate: string; endDate: string }
+export function shareCard(t: any): ShareCard | null {
+  const day = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+  if (typeof t?.name !== 'string' || !t.name.trim() || !day(t.startDate) || !day(t.endDate)) return null
+  return { name: t.name.trim().slice(0, 80), startDate: t.startDate, endDate: t.endDate }
+}
+
 /** 공유 화면에서 받은 사진 */
 export const MAX_GUEST_BYTES = 3 * 1024 * 1024
 export const MAX_GUEST_PHOTOS = 100

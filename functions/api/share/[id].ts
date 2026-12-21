@@ -1,8 +1,8 @@
-import { forbidden, guestPrefix, json, listGuests, MAX_SHARE_BYTES, sameOrigin, sha256, SHARE_ID, validSnapshot, type GuestKV } from '../../../shared/http'
+import { forbidden, guestPrefix, json, listGuests, MAX_SHARE_BYTES, sameOrigin, sha256, SHARE_ID, shareCard, validSnapshot, type GuestKV } from '../../../shared/http'
 
 interface KV {
   get(key: string): Promise<string | null>
-  put(key: string, value: string): Promise<void>
+  put(key: string, value: string, options?: { metadata: unknown }): Promise<void>
   delete(key: string): Promise<void>
   list: GuestKV['list']
 }
@@ -26,12 +26,15 @@ export async function onRequestPut(ctx: Ctx): Promise<Response> {
   if (check instanceof Response) return check
   const body = await ctx.request.text()
   if (body.length > MAX_SHARE_BYTES) return json({ message: '공유 데이터가 너무 큽니다' }, 413)
+  let card
   try {
-    if (!validSnapshot(JSON.parse(body))) throw new Error()
+    const snap = JSON.parse(body)
+    if (!validSnapshot(snap)) throw new Error()
+    card = shareCard(snap.trip)
   } catch {
     return json({ message: '공유 데이터 형식이 잘못되었습니다' }, 400)
   }
-  await ctx.env.SHARES.put(`snap:${ctx.params.id}`, body)
+  await ctx.env.SHARES.put(`snap:${ctx.params.id}`, body, { metadata: card })
   if (check === 'new') await ctx.env.SHARES.put(`tok:${ctx.params.id}`, await sha256(ctx.request.headers.get('x-edit-token')!))
   return json({ ok: true }, check === 'new' ? 201 : 200)
 }
