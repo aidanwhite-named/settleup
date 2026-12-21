@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import type { Entry, PhotoKind, TripPhoto } from '../model/types'
 import { entryTitle } from '../map/layout'
 import { photoFailText } from '../photo/add'
+import { savePhotoFile } from '../photo/save'
 import { dbPhotoUrl, safePhotoUrl } from './MapView'
 
 interface Shot { id: string; title: string; own: boolean }
@@ -93,9 +94,13 @@ export function PhotoAlbum(props: {
       {open && urls[open.id] && (
         <div class="lightbox" role="dialog" aria-label="사진" onClick={() => setBig(null)}>
           <img src={urls[open.id]} alt={open.title || '사진'} />
-          {open.own && props.onRemove && (
-            <button type="button" class="lightbox-remove" onClick={e => { e.stopPropagation(); setBig(null); props.onRemove!(open.id) }}>이 사진 지우기</button>
-          )}
+          <div class="lightbox-tools" onClick={e => e.stopPropagation()}>
+            <button type="button" onClick={() => {
+              savePhotoFile(urls[open.id], open.title || '여행 사진').catch(() => { setBig(null); setMsg('사진을 이 기기에 저장하지 못했어요') })
+            }}>이 기기에 저장</button>
+            {open.own && props.onRemove && <button type="button" class="remove" onClick={() => { setBig(null); props.onRemove!(open.id) }}>이 사진 지우기</button>}
+            <button type="button" onClick={() => setBig(null)}>닫기</button>
+          </div>
         </div>
       )}
     </section>

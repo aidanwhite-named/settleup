@@ -153,6 +153,7 @@ export function TripDetail(props: { tripId: string; settings?: boolean; go(hash:
           onSave={async e => { await saveEntry(e); reload() }}
           onDelete={async e => { await deleteEntry(e.id); clearDraft(draftKey(trip.id, e.move ? 'move' : 'expense', e.id)); reload() }}
           onMembers={members => update({ members })}
+          onPhotos={() => document.querySelector('.album')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
           unfinished={{ expense: hasDraft(draftKey(trip.id, 'expense')), move: hasDraft(draftKey(trip.id, 'move')) }}
           onDetail={(e, kind) => setDetail({ kind, entry: e ?? undefined })} />
         <PhotoAlbum entries={entries} photos={trip.photos} onAdd={uploadPhotos} onRemove={removePhoto} />

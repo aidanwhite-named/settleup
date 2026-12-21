@@ -46,5 +46,13 @@ test('the shared view only shows photos', async () => {
   fireEvent.click(await screen.findByRole('button', { name: '1번째 여행 사진 크게 보기' }))
   expect(screen.queryByRole('button', { name: '이 사진 지우기' })).toBeNull()
   expect(screen.queryByText('영수증')).toBeNull()
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  vi.stubGlobal('fetch', async () => ({ blob: async () => new Blob(['x'], { type: 'image/jpeg' }) }))
+  let saved = ''
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved = this.download })
+  fireEvent.click(screen.getByRole('button', { name: '이 기기에 저장' }))
+  await waitFor(() => expect(saved).toBe('여행 사진.jpg'))
+  click.mockRestore()
+  vi.unstubAllGlobals()
   expect(screen.queryByLabelText('여행 사진 올리기')).toBeNull()
 })

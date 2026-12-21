@@ -206,6 +206,8 @@ export function SheetView(props: {
   onSave?(e: Entry): void
   onDelete?(e: Entry): void
   onDetail?(e: Entry | null, kind: 'expense' | 'move'): void
+  /** 사진 올리는 곳으로 간다 */
+  onPhotos?(): void
   /** 새로 쓰다 만 글이 있는 입력 창 */
   unfinished?: { expense: boolean; move: boolean }
   onMembers?(members: Member[]): void
@@ -658,6 +660,7 @@ export function SheetView(props: {
           <span class="tools-gap" aria-hidden="true" />
           {!simple && <button type="button" onClick={() => props.onDetail?.(null, 'expense')}>{props.unfinished?.expense ? '지출 상세 이어 쓰기' : '+ 지출 상세'}</button>}
           <button type="button" onClick={() => props.onDetail?.(null, 'move')}>{props.unfinished?.move ? '이동 경로 이어 쓰기' : '+ 이동 경로'}</button>
+          {props.onPhotos && <button type="button" onClick={props.onPhotos}>+ 사진·영수증</button>}
           {props.onMembers && <button type="button" onClick={() => { grew.current = true; props.onMembers!([...slots, blankMember()]) }}>+ 사람</button>}
         </div>
       )}
