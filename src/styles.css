@@ -284,6 +284,11 @@ th.member button.name-slot:not(.empty) { background: var(--accent-soft); }
 /* 손가락으로도 누르기 쉽게 누르는 자리만 넓힌다 */
 .slot-remove::after { content: ''; position: absolute; inset: -.35rem; }
 .slot-remove:hover { background: var(--minus); }
+/* 마우스를 쓰는 화면에서는 이름 칸에 올렸을 때만 보인다. 터치 화면은 올릴 수 없으므로 늘 보인다 */
+@media (hover: hover) {
+  .slot-remove { opacity: 0; }
+  th.member:hover .slot-remove, .slot-remove:focus-visible { opacity: 1; }
+}
 table.sheet-table thead th:has(.name-editor) { z-index: 6; }
 /* 이름을 적는 동안 너비 조절선이 창 위로 비쳐 보이지 않게 */
 th:has(.name-editor) .col-resize { display: none; }
